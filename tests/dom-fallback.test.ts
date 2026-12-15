@@ -1,0 +1,73 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from 'vitest';
+import { collectFromDom, hasUnsupportedVideo } from '../src/features/downloader/dom-fallback';
+
+function article(html: string): HTMLElement {
+  const el = document.createElement('article');
+  el.innerHTML = html;
+  return el;
+}
+
+describe('collectFromDom', () => {
+  it('사진을 orig URL로 바꾸고 중복 제거, 순서 유지', () => {
+    const a = article(`
+      <img src="https://pbs.twimg.com/media/AAAA1111?format=jpg&name=small">
+      <img src="https://pbs.twimg.com/media/BBBB2222?format=png&name=medium">
+      <img src="https://pbs.twimg.com/media/AAAA1111?format=jpg&name=360x360">
+      <img src="https://pbs.twimg.com/profile_images/1/x.jpg">`);
+    const r = collectFromDom(a, '100', 'fakeuser')!;
+    expect(r.tweetId).toBe('100');
+    expect(r.screenName).toBe('fakeuser');
+    expect(r.createdAt).toBe('');
+    expect(r.media.map((m) => m.url)).toEqual([
+      'https://pbs.twimg.com/media/AAAA1111?format=jpg&name=orig',
+      'https://pbs.twimg.com/media/BBBB2222?format=png&name=orig',
+    ]);
+    expect(r.media.map((m) => m.ext)).toEqual(['jpg', 'png']);
+  });
+
+  it('확장자 형식 URL도 처리', () => {
+    const a = article('<img src="https://pbs.twimg.com/media/CCCC3333.jpg">');
+    expect(collectFromDom(a, '1', null)!.media[0].url).toBe(
+      'https://pbs.twimg.com/media/CCCC3333?format=jpg&name=orig',
+    );
+  });
+
+  it('인용 프레임 안의 미디어는 제외', () => {
+    const a = article(`
+      <img src="https://pbs.twimg.com/media/OWN00001?format=jpg&name=small">
+      <div data-slot="embedded-tweet-frame">
+        <img src="https://pbs.twimg.com/media/QUOTE001?format=jpg&name=small">
+        <video src="https://video.twimg.com/tweet_video/QGIF.mp4"></video>
+      </div>`);
+    const r = collectFromDom(a, '1', 'u')!;
+    expect(r.media).toHaveLength(1);
+    expect(r.media[0].url).toContain('OWN00001');
+  });
+
+  it('GIF는 mp4 src 그대로, blob 동영상은 제외하고 플래그로 알림', () => {
+    const a = article(`
+      <video src="https://video.twimg.com/tweet_video/GIFX.mp4"></video>
+      <video src="blob:https://x.com/1234"></video>`);
+    const r = collectFromDom(a, '1', 'u')!;
+    expect(r.media).toEqual([{ type: 'gif', url: 'https://video.twimg.com/tweet_video/GIFX.mp4', ext: 'mp4' }]);
+    expect(hasUnsupportedVideo(a)).toBe(true);
+  });
+
+  it('동영상만 있으면 null, 플래그 true', () => {
+    const a = article('<video src="blob:https://x.com/1"></video>');
+    expect(collectFromDom(a, '1', 'u')).toBeNull();
+    expect(hasUnsupportedVideo(a)).toBe(true);
+  });
+
+  it('미디어 없으면 null, 플래그 false', () => {
+    const a = article('<p>text</p>');
+    expect(collectFromDom(a, '1', 'u')).toBeNull();
+    expect(hasUnsupportedVideo(a)).toBe(false);
+  });
+
+  it('인용 안의 동영상은 플래그에 영향 없음', () => {
+    const a = article('<div data-slot="embedded-tweet-frame"><video src="blob:x"></video></div>');
+    expect(hasUnsupportedVideo(a)).toBe(false);
+  });
+});

@@ -35,7 +35,7 @@ export class EventBus<E> {
 }
 export const bus: EventBus<AppEvents>;
 ```
-- `operation`: graphql URL `…/graphql/<queryId>/<Operation>`의 `<Operation>` 부분.
+- `operation`: graphql URL `…/graphql/<queryId>/<Operation>`의 `<Operation>` 부분. 서버 렌더링(SSR) 데이터에서 온 경우 `'ssr'`(이때 `url`은 페이지 주소).
 
 ### `src/core/feature.ts`
 ```ts
@@ -97,6 +97,10 @@ export function toast(message: string, opts?: { type?: 'info' | 'success' | 'err
 //   2026-12 현재 경로: https://api.x.com/graphql/<queryId>/<Operation> (구 경로 x.com/i/api/graphql/ 도 계속 허용)
 export function installInterceptor(): void;    // document-start에 즉시 호출, 중복 설치 방지
 
+// ssr.ts — 상세 화면 직접 진입 등 SSR 페이지는 API 요청 없이 데이터가 HTML의 <script data-tsr-stream-part>(실행 즉시 자기 삭제)에
+//   JSON 문자열로 들어 있다. document-start에 MutationObserver로 이 script를 읽어 JSON을 꺼내 bus.emit('x:graphql', { operation: 'ssr', ... })
+export function installSsrCollector(): void;   // document-start에 즉시 호출, 중복 설치 방지
+
 // observer.ts — MutationObserver 하나로 article[data-testid="tweet"] 감지, 기사당 1회 bus.emit('x:tweet')
 export function startTweetObserver(): void;
 
@@ -120,7 +124,7 @@ export function openSettingsPanel(features: Feature[]): void;
 ```
 
 ### `src/main.ts` 순서
-1. document-start에 즉시: `installInterceptor()` → `startRouter()` → `startFeatures(features)`
+1. document-start에 즉시: `installInterceptor()` → `installSsrCollector()` → `startRouter()` → `startFeatures(features)`
    (첫 GraphQL 응답이 DOM 준비 전에 올 수 있으므로 기능의 이벤트 구독을 먼저 걸어 둔다. 따라서 기능 `setup`은 DOM에 바로 접근하지 말고 이벤트 안에서 접근할 것)
 2. DOM 준비 후 `startTweetObserver()`
 3. 메뉴 `[Y] 설정` → `openSettingsPanel(features)`

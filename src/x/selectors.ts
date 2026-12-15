@@ -16,6 +16,8 @@ export const SEL = {
   actionBar: '[role="group"]',
   /** 액션 바 안의 버튼 래퍼(reply/retweet/like/bookmark/share) */
   engagement: '[data-engagement-action]',
+  /** SSR 스트리밍 데이터 script(TanStack Router). 실행 직후 스스로 삭제된다. */
+  ssrStream: 'script[data-tsr-stream-part]',
 } as const;
 
 /** 구 경로 /i/api/graphql/<id>/<Op> 와 신 경로 api.x.com/graphql/<id>/<Op> 모두 */

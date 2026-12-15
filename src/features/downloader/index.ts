@@ -1,9 +1,10 @@
 import { defineFeature } from '../../core/feature';
 import { addActionButton } from '../../ui/action-bar-slot';
-import { getActionBar } from '../../x/tweet';
+import { getActionBar, getTweetAuthor } from '../../x/tweet';
 import { toast } from '../../lib/toast';
 import { createDownloadButton, type DownloadButton } from './button';
 import { parseGraphQL } from './parser';
+import { collectFromDom, hasUnsupportedVideo } from './dom-fallback';
 import { mediaStore } from './store';
 import { downloadTweet } from './queue';
 import { DEFAULT_TEMPLATE } from './filename';
@@ -23,8 +24,14 @@ export default defineFeature({
       buttons.get(tweetId)?.forEach((b) => b.setState(state, p));
     };
 
-    async function onClick(tweetId: string): Promise<void> {
-      const t = mediaStore.get(tweetId);
+    async function onClick(tweetId: string, article: HTMLElement): Promise<void> {
+      let t = mediaStore.get(tweetId);
+      let partial = false;
+      if (!t || t.media.length === 0) {
+        // 캐시에 없으면 화면에 렌더된 사진·GIF로 마지막 수단 시도
+        t = collectFromDom(article, tweetId, getTweetAuthor(article)) ?? undefined;
+        partial = !!t && hasUnsupportedVideo(article);
+      }
       if (!t || t.media.length === 0) {
         toast('이 트윗의 미디어 정보를 찾지 못했어요. 잠시 후 다시 시도하거나 새로고침해 주세요.', { type: 'error' });
         setAll(tweetId, done.has(tweetId) ? 'done' : 'idle');
@@ -37,6 +44,7 @@ export default defineFeature({
         addHistory(storage, tweetId);
         setAll(tweetId, 'done');
         toast(`다운로드 완료 (${t.media.length}개)`, { type: 'success' });
+        if (partial) toast('동영상은 받지 못했어요. 페이지를 새로고침하면 받을 수 있어요.', { type: 'info' });
       } catch (e) {
         log.error('download failed', tweetId, e);
         setAll(tweetId, 'error');
@@ -53,7 +61,7 @@ export default defineFeature({
         id: 'downloader',
         order: 100,
         render: () => {
-          const btn = createDownloadButton({ done: done.has(tweetId), onClick: () => void onClick(tweetId) });
+          const btn = createDownloadButton({ done: done.has(tweetId), onClick: () => void onClick(tweetId, article) });
           const ref = getActionBar(article)?.querySelector<HTMLElement>('button[data-engagement-action="share"]');
           if (ref) btn.adopt(ref);
           let set = buttons.get(tweetId);
