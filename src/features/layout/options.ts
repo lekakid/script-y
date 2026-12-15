@@ -1,4 +1,6 @@
-/** 레이아웃 설정 항목 정의(메뉴·폭). 저장 키는 ctx.storage 기준. */
+import { SEL_LAYOUT as S } from '../../x/selectors';
+
+/** 레이아웃 설정 항목 정의(메뉴·사이드바 블록·폭). 저장 키는 ctx.storage 기준. */
 
 export interface NavItem {
   id: string;
@@ -20,6 +22,21 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'premium', label: 'Premium', href: '/i/premium_sign_up' },
 ];
 
+export interface AsideItem {
+  id: string;
+  label: string;
+  selector: string;
+}
+
+/** 오른쪽 사이드바에서 숨길 수 있는 블록 */
+export const ASIDE_ITEMS: AsideItem[] = [
+  { id: 'search', label: '검색창', selector: S.asideSearch },
+  { id: 'premium', label: 'Premium 구독', selector: S.asidePremium },
+  { id: 'trends', label: '트렌드', selector: S.asideTrends },
+  { id: 'wtf', label: '팔로우 추천', selector: S.asideWhoToFollow },
+  { id: 'related', label: '연관된 사람', selector: S.asideRelated },
+];
+
 /** 타임라인 폭 선택지. ''은 기본(600px) */
 export const WIDTH_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: '기본' },
@@ -36,6 +53,8 @@ export const WIDTH_PX = ['700', '800', '900', '1000'] as const;
 export interface LayoutState {
   width: string;
   hideRight: boolean;
+  /** 숨길 사이드바 블록 id 목록 */
+  hideAside: string[];
   /** 숨길 메뉴 id 목록 */
   hideNav: string[];
   hideAds: boolean;

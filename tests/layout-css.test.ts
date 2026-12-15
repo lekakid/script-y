@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { buildLayoutCss, layoutAttrs } from '../src/features/layout/css';
-import { NAV_ITEMS, type LayoutState } from '../src/features/layout/options';
+import { ASIDE_ITEMS, NAV_ITEMS, type LayoutState } from '../src/features/layout/options';
 
 const base: LayoutState = {
   width: '',
   hideRight: false,
+  hideAside: [],
   hideNav: [],
   hideAds: false,
   hideWhoToFollow: false,
@@ -27,6 +28,13 @@ describe('layoutAttrs', () => {
     expect(a['data-y-layout-hide-wtf']).toBe('');
     expect(a['data-y-layout-hide-foryou']).toBe('');
   });
+  it('사이드바 블록은 공백 구분 id 목록(정의 순서, 모르는 id 제외, 비면 null)', () => {
+    expect(layoutAttrs({ ...base, hideAside: ['related', 'wtf', 'bogus', 'search', 'trends'] })['data-y-layout-hide-aside']).toBe(
+      'search trends wtf related',
+    );
+    expect(layoutAttrs({ ...base, hideAside: ['bogus'] })['data-y-layout-hide-aside']).toBeNull();
+    expect(layoutAttrs(base)['data-y-layout-hide-aside']).toBeNull();
+  });
   it('메뉴는 공백 구분 id 목록(정의 순서, 모르는 id 제외)', () => {
     expect(layoutAttrs({ ...base, hideNav: ['grok', 'bogus', 'explore'] })['data-y-layout-hide-nav']).toBe('explore grok');
   });
@@ -38,6 +46,14 @@ describe('buildLayoutCss', () => {
     for (const n of NAV_ITEMS) {
       expect(css).toContain(`a[href="${n.href}"]`);
       expect(css).toContain(`~="${n.id}"`);
+    }
+  });
+  it('사이드바 블록별 숨김·편집 표시 규칙이 있다', () => {
+    const ne = ':not([data-y-layout-editing])';
+    for (const a of ASIDE_ITEMS) {
+      expect(css).toContain(`html[data-y-layout-hide-aside~="${a.id}"]${ne} ${a.selector}{display:none !important}`);
+      expect(css).toContain(`html[data-y-layout-editing][data-y-layout-hide-aside~="${a.id}"] ${a.selector}{opacity`);
+      expect(css).toContain(a.selector);
     }
   });
   it('모든 폭 값이 들어 있다', () => {

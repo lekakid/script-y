@@ -30,6 +30,16 @@ export const SEL_LAYOUT = {
   /** 가운데 열의 부모(lg 이상에서 grid). 오른쪽 사이드바는 같은 부모의 aside */
   columns: '[data-app-frame] div:has(> main)',
   aside: '[data-app-frame] aside',
+  /** 사이드바 블록(화면마다 순서·유무가 다르다). 검색창: form[role=search]을 감싼 div 묶음 */
+  asideSearch: '[data-app-frame] aside div:has(> div > form[role="search"])',
+  /** Premium 구독 카드 */
+  asidePremium: '[data-app-frame] aside section:has(a[href="/i/premium_sign_up"])',
+  /** 트렌드: 바깥 section의 직계 자식 '더 보기' 링크로 고른다(안쪽 section[aria-labelledby]와 구분) */
+  asideTrends: '[data-app-frame] aside section:has(> a[href="/explore"])',
+  /** 팔로우 추천 / 나를 위한 추천 */
+  asideWhoToFollow: '[data-app-frame] aside section:has([data-who-to-follow])',
+  /** 연관된 사람(트윗 상세): 사용자 카드가 section > div 바로 아래에 있다. 트렌드·팔로우 추천은 카드가 더 깊어 걸리지 않는다 */
+  asideRelated: '[data-app-frame] aside section:has(> div > [role="link"][data-href])',
   /** 왼쪽 메뉴 영역. 항목은 aria-label이 언어마다 달라 href로 고른다 */
   navLink: (href: string) => `[data-app-frame-nav] nav a[href="${href}"]`,
   /** 가상 스크롤 타임라인 셀(position:absolute + translateY) */

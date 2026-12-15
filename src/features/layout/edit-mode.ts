@@ -2,7 +2,7 @@ import { SEL_LAYOUT as S } from '../../x/selectors';
 import type { ScopedStorage } from '../../lib/storage';
 import { getRoot } from '../../ui/root';
 import { ATTR } from './css';
-import { NAV_ITEMS } from './options';
+import { ASIDE_ITEMS, NAV_ITEMS } from './options';
 
 export interface EditModeOptions {
   storage: ScopedStorage;
@@ -20,6 +20,8 @@ interface Target {
 
 const TARGETS: Target[] = [
   ...NAV_ITEMS.map((n) => ({ key: `nav.${n.id}`, selector: S.navLink(n.href) })),
+  // 사이드바 블록은 aside 전체보다 먼저 검사한다(블록 위는 그 블록만, 빈 곳은 사이드바 전체)
+  ...ASIDE_ITEMS.map((a) => ({ key: `aside.${a.id}`, selector: a.selector })),
   { key: 'hideRight', selector: S.aside },
   { key: 'hideAds', selector: S.adCell },
   { key: 'hideWhoToFollow', selector: S.whoToFollowCell },
@@ -72,7 +74,15 @@ export function startEditMode(opts: EditModeOptions): () => void {
   const html = document.documentElement;
   const wrap = getRoot();
 
-  const snapKeys = ['width', 'hideRight', 'hideAds', 'hideWhoToFollow', 'hideForYou', ...NAV_ITEMS.map((n) => `nav.${n.id}`)];
+  const snapKeys = [
+    'width',
+    'hideRight',
+    'hideAds',
+    'hideWhoToFollow',
+    'hideForYou',
+    ...ASIDE_ITEMS.map((a) => `aside.${a.id}`),
+    ...NAV_ITEMS.map((n) => `nav.${n.id}`),
+  ];
   const read = (k: string): unknown => (k === 'width' ? storage.get<unknown>(k, '') : isHidden(storage, k));
   const snapshot = new Map<string, unknown>(snapKeys.map((k) => [k, read(k)]));
 

@@ -45,6 +45,7 @@ button{font:inherit;color:inherit}
 .y-grid{display:grid;grid-template-columns:1fr 1fr}
 .y-grid>.y-row:nth-child(n+3){border-top:1px solid var(--line)}
 .y-grid>.y-row:nth-child(odd){border-right:1px solid var(--line)}
+.y-grid>.y-row:last-child:nth-child(odd){grid-column:1/-1;border-right:0}
 .y-sw{position:relative;flex:none;width:40px;height:22px;padding:0;border:0;border-radius:11px;background:#8b98a5;cursor:pointer;transition:background .15s}
 .y-sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
 .y-sw.y-on{background:var(--accent)}

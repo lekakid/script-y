@@ -17,6 +17,13 @@ vi.mock('../src/ui/root', () => ({
   },
 }));
 
+// happy-dom은 `:has(> div > form)`처럼 자식 결합자가 겹친 :has()를 잘못 매칭(항상 참)하므로
+// 검색창 셀렉터만 속성 기반으로 바꿔 쓴다. 나머지 사이드바 셀렉터는 실제 값을 쓴다.
+vi.mock('../src/x/selectors', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('../src/x/selectors')>();
+  return { ...orig, SEL_LAYOUT: { ...orig.SEL_LAYOUT, asideSearch: '[data-app-frame] aside [data-test-search]' } };
+});
+
 import { startEditMode } from '../src/features/layout/edit-mode';
 
 function mkStorage(init: Record<string, unknown> = {}): ScopedStorage & { data: Record<string, unknown> } {
@@ -136,6 +143,28 @@ describe('startEditMode', () => {
     ) as HTMLButtonElement;
     done.click();
     expect(onDone2).toHaveBeenCalledTimes(1);
+  });
+
+  it('사이드바 블록 위 클릭은 그 블록만, 블록 밖 빈 곳은 사이드바 전체를 토글하고 되돌리기로 원복', () => {
+    document.querySelector('[data-app-frame]')!.insertAdjacentHTML(
+      'beforeend',
+      `<aside><div><section id="trends"><a href="/explore"><span id="more">더 보기</span></a></section><div id="gap">빈 곳</div></div></aside>`,
+    );
+    const storage = mkStorage();
+    const stop = startEditMode({ storage, apply: vi.fn(), onDone: vi.fn() });
+    click(document.getElementById('more') as Element);
+    expect(storage.data['aside.trends']).toBe(true);
+    expect(storage.data.hideRight).toBeUndefined();
+    click(document.getElementById('gap') as Element);
+    expect(storage.data.hideRight).toBe(true);
+    expect(storage.data['aside.trends']).toBe(true);
+    const undo = [...(document.getElementById('y-root') as HTMLElement).querySelectorAll('button')].find(
+      (b) => b.textContent === '되돌리기',
+    ) as HTMLButtonElement;
+    undo.click();
+    expect(storage.data['aside.trends']).toBe(false);
+    expect(storage.data.hideRight).toBe(false);
+    stop();
   });
 
   it('Y UI 안의 클릭은 막지 않는다', () => {

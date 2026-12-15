@@ -3,7 +3,7 @@ import { addStyle } from '../../lib/style';
 import { buildLayoutCss, layoutAttrs } from './css';
 import { startEditMode } from './edit-mode';
 import { switchToFollowing } from './for-you';
-import { NAV_ITEMS, WIDTH_OPTIONS, type LayoutState } from './options';
+import { ASIDE_ITEMS, NAV_ITEMS, WIDTH_OPTIONS, type LayoutState } from './options';
 
 export default defineFeature({
   id: 'layout',
@@ -25,6 +25,7 @@ export default defineFeature({
       return {
         width: typeof w === 'string' && WIDTH_OPTIONS.some((o) => o.value === w) ? w : '',
         hideRight: read('hideRight', false) === true,
+        hideAside: ASIDE_ITEMS.filter((a) => read(`aside.${a.id}`, false) === true).map((a) => a.id),
         hideNav: NAV_ITEMS.filter((n) => read(`nav.${n.id}`, false) === true).map((n) => n.id),
         hideAds: read('hideAds', false) === true,
         hideWhoToFollow: read('hideWhoToFollow', false) === true,
@@ -95,6 +96,9 @@ export default defineFeature({
       onChange,
     });
     ctx.settings.toggle({ key: 'hideRight', label: '오른쪽 사이드바 숨기기', default: false, group: '화면 폭', onChange });
+    for (const a of ASIDE_ITEMS) {
+      ctx.settings.toggle({ key: `aside.${a.id}`, label: a.label, default: false, group: '오른쪽 사이드바에서 숨기기', layout: 'grid', onChange });
+    }
     for (const n of NAV_ITEMS) {
       ctx.settings.toggle({ key: `nav.${n.id}`, label: n.label, default: false, group: '왼쪽 메뉴에서 숨기기', layout: 'grid', onChange });
     }
