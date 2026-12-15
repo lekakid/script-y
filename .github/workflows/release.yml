@@ -1,0 +1,67 @@
+# main에 푸시될 때 package.json 버전의 릴리스(v<version> 태그)가 아직 없으면 빌드해 GitHub Release로 배포한다.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 버전 확인
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "v$version 릴리스가 이미 있어 배포를 건너뜁니다."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "새 버전 v$version 을 배포합니다."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: pnpm/action-setup@v4
+        if: steps.version.outputs.skip == 'false'
+
+      - uses: actions/setup-node@v4
+        if: steps.version.outputs.skip == 'false'
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - name: 설치
+        if: steps.version.outputs.skip == 'false'
+        run: pnpm install --frozen-lockfile
+
+      - name: 테스트
+        if: steps.version.outputs.skip == 'false'
+        run: pnpm test
+
+      - name: 빌드
+        if: steps.version.outputs.skip == 'false'
+        run: pnpm build
+
+      - name: 릴리스 생성
+        if: steps.version.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" dist/y.user.js dist/y.meta.js \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --generate-notes
