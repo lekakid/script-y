@@ -25,7 +25,7 @@ let styleEl: HTMLStyleElement | null = null;
 function ensureStyle(): void {
   if (styleEl?.isConnected) return;
   styleEl = addStyle(`
-:not([${ATTR_ID}]) + [${ATTR_ID}]::before{content:"";align-self:center;width:1px;height:20px;margin:0;background:currentColor;opacity:.2;pointer-events:none}
+:not([${ATTR_ID}]) + [${ATTR_ID}]::before{content:"";align-self:center;width:1px;height:20px;margin:0 1px;background:currentColor;opacity:.2;pointer-events:none}
 `);
 }
 
