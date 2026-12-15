@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { collectFromDom, hasUnsupportedVideo } from '../src/features/downloader/dom-fallback';
+import { collectFromDom, hasMediaInDom, hasUnsupportedVideo } from '../src/features/downloader/dom-fallback';
 
 function article(html: string): HTMLElement {
   const el = document.createElement('article');
@@ -15,7 +15,7 @@ describe('collectFromDom', () => {
       <img src="https://pbs.twimg.com/media/BBBB2222?format=png&name=medium">
       <img src="https://pbs.twimg.com/media/AAAA1111?format=jpg&name=360x360">
       <img src="https://pbs.twimg.com/profile_images/1/x.jpg">`);
-    const r = collectFromDom(a, '100', 'fakeuser')!;
+    const r = collectFromDom(a, 'own', '100', 'fakeuser')!;
     expect(r.tweetId).toBe('100');
     expect(r.screenName).toBe('fakeuser');
     expect(r.createdAt).toBe('');
@@ -28,7 +28,7 @@ describe('collectFromDom', () => {
 
   it('확장자 형식 URL도 처리', () => {
     const a = article('<img src="https://pbs.twimg.com/media/CCCC3333.jpg">');
-    expect(collectFromDom(a, '1', null)!.media[0].url).toBe(
+    expect(collectFromDom(a, 'own', '1', null)!.media[0].url).toBe(
       'https://pbs.twimg.com/media/CCCC3333?format=jpg&name=orig',
     );
   });
@@ -40,7 +40,7 @@ describe('collectFromDom', () => {
         <img src="https://pbs.twimg.com/media/QUOTE001?format=jpg&name=small">
         <video src="https://video.twimg.com/tweet_video/QGIF.mp4"></video>
       </div>`);
-    const r = collectFromDom(a, '1', 'u')!;
+    const r = collectFromDom(a, 'own', '1', 'u')!;
     expect(r.media).toHaveLength(1);
     expect(r.media[0].url).toContain('OWN00001');
   });
@@ -49,25 +49,69 @@ describe('collectFromDom', () => {
     const a = article(`
       <video src="https://video.twimg.com/tweet_video/GIFX.mp4"></video>
       <video src="blob:https://x.com/1234"></video>`);
-    const r = collectFromDom(a, '1', 'u')!;
+    const r = collectFromDom(a, 'own', '1', 'u')!;
     expect(r.media).toEqual([{ type: 'gif', url: 'https://video.twimg.com/tweet_video/GIFX.mp4', ext: 'mp4' }]);
-    expect(hasUnsupportedVideo(a)).toBe(true);
+    expect(hasUnsupportedVideo(a, 'own')).toBe(true);
   });
 
   it('동영상만 있으면 null, 플래그 true', () => {
     const a = article('<video src="blob:https://x.com/1"></video>');
-    expect(collectFromDom(a, '1', 'u')).toBeNull();
-    expect(hasUnsupportedVideo(a)).toBe(true);
+    expect(collectFromDom(a, 'own', '1', 'u')).toBeNull();
+    expect(hasUnsupportedVideo(a, 'own')).toBe(true);
   });
 
   it('미디어 없으면 null, 플래그 false', () => {
     const a = article('<p>text</p>');
-    expect(collectFromDom(a, '1', 'u')).toBeNull();
-    expect(hasUnsupportedVideo(a)).toBe(false);
+    expect(collectFromDom(a, 'own', '1', 'u')).toBeNull();
+    expect(hasUnsupportedVideo(a, 'own')).toBe(false);
   });
 
   it('인용 안의 동영상은 플래그에 영향 없음', () => {
     const a = article('<div data-slot="embedded-tweet-frame"><video src="blob:x"></video></div>');
-    expect(hasUnsupportedVideo(a)).toBe(false);
+    expect(hasUnsupportedVideo(a, 'own')).toBe(false);
+  });
+});
+
+describe('scope: quote / hasMediaInDom', () => {
+  const quoted = `
+    <img src="https://pbs.twimg.com/media/OWN00001?format=jpg&name=small">
+    <div data-slot="embedded-tweet-frame" data-href="/q/status/9">
+      <img src="https://pbs.twimg.com/media/QUOTE001?format=png&name=small">
+      <img src="https://pbs.twimg.com/profile_images/1/x.jpg">
+    </div>`;
+
+  it('quote 범위는 인용 프레임 안만 수집', () => {
+    const r = collectFromDom(article(quoted), 'quote', '9', 'q')!;
+    expect(r.tweetId).toBe('9');
+    expect(r.media.map((m) => m.url)).toEqual(['https://pbs.twimg.com/media/QUOTE001?format=png&name=orig']);
+  });
+
+  it('인용 프레임이 없으면 quote는 null/false', () => {
+    const a = article('<img src="https://pbs.twimg.com/media/OWN00001?format=jpg">');
+    expect(collectFromDom(a, 'quote', '9', 'q')).toBeNull();
+    expect(hasMediaInDom(a, 'quote')).toBe(false);
+    expect(hasMediaInDom(a, 'own')).toBe(true);
+  });
+
+  it('프로필 사진만 있으면 미디어 없음', () => {
+    const a = article(`<img src="https://pbs.twimg.com/profile_images/1/x.jpg">
+      <div data-slot="embedded-tweet-frame"><img src="https://pbs.twimg.com/profile_images/2/y.jpg"></div>`);
+    expect(hasMediaInDom(a, 'own')).toBe(false);
+    expect(hasMediaInDom(a, 'quote')).toBe(false);
+  });
+
+  it('인용 안 동영상 썸네일은 미디어이자 미지원 동영상', () => {
+    const a = article(`<div data-slot="embedded-tweet-frame"><img src="https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/a.jpg"></div>`);
+    expect(hasMediaInDom(a, 'quote')).toBe(true);
+    expect(hasUnsupportedVideo(a, 'quote')).toBe(true);
+    expect(hasMediaInDom(a, 'own')).toBe(false);
+    expect(hasUnsupportedVideo(a, 'own')).toBe(false);
+    expect(collectFromDom(a, 'quote', '1', 'u')).toBeNull();
+  });
+
+  it('GIF 썸네일·amplify 썸네일 판단', () => {
+    expect(hasMediaInDom(article('<img src="https://pbs.twimg.com/tweet_video_thumb/g.jpg">'), 'own')).toBe(true);
+    const a = article('<img src="https://pbs.twimg.com/amplify_video_thumb/1/img/a.jpg">');
+    expect(hasUnsupportedVideo(a, 'own')).toBe(true);
   });
 });

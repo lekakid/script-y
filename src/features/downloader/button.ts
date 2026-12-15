@@ -1,6 +1,6 @@
 import { addStyle } from '../../lib/style';
 
-export type ButtonState = 'idle' | 'loading' | 'done' | 'error';
+export type ButtonState = 'idle' | 'loading' | 'done' | 'error' | 'disabled';
 
 export interface DownloadButton {
   el: HTMLElement;
@@ -11,6 +11,7 @@ export interface DownloadButton {
 
 const ICONS: Record<ButtonState, string> = {
   idle: '<path d="M12 3v12m0 0l-5-5m5 5l5-5M5 20h14" />',
+  disabled: '<path d="M12 3v12m0 0l-5-5m5 5l5-5M5 20h14" />',
   loading: '<path d="M12 3a9 9 0 1 0 9 9" />',
   done: '<path d="M5 12.5l4.5 4.5L19 7.5" />',
   error: '<path d="M12 7v6m0 4h.01M12 3l10 18H2z" />',
@@ -18,6 +19,7 @@ const ICONS: Record<ButtonState, string> = {
 
 const TITLES: Record<ButtonState, string> = {
   idle: '미디어 다운로드',
+  disabled: '받을 미디어 없음',
   loading: '다운로드 중…',
   done: '다운로드 완료 (다시 받으려면 클릭)',
   error: '다운로드 실패 (다시 시도하려면 클릭)',
@@ -42,11 +44,14 @@ function ensureStyle(): void {
 .y-dl-btn[data-state="loading"] svg{animation:y-dl-spin 1s linear infinite}
 .y-dl-btn[data-state="done"]{color:rgb(0,186,124)}
 .y-dl-btn[data-state="error"]{color:rgb(244,33,46)}
+.y-dl-btn[data-state="disabled"]{opacity:.4;cursor:default}
+.y-dl-btn:not(.y-dl-native)[data-state="disabled"]:hover{background:transparent;color:rgb(102,102,102)}
+.y-dl-btn.y-dl-native[data-state="disabled"]>*{pointer-events:none}
 @keyframes y-dl-spin{to{transform:rotate(360deg)}}
 `);
 }
 
-export function createDownloadButton(opts: { done: boolean; onClick: () => void }): DownloadButton {
+export function createDownloadButton(opts: { state: ButtonState; onClick: () => void }): DownloadButton {
   ensureStyle();
   const el = document.createElement('button');
   el.type = 'button';
@@ -54,7 +59,7 @@ export function createDownloadButton(opts: { done: boolean; onClick: () => void 
   el.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (el.dataset.state === 'loading') return;
+    if (el.dataset.state === 'loading' || el.dataset.state === 'disabled') return;
     opts.onClick();
   });
 
@@ -67,6 +72,8 @@ export function createDownloadButton(opts: { done: boolean; onClick: () => void 
       title = `다운로드 중… (${progress.done}/${progress.total})`;
     }
     el.title = title;
+    if (state === 'disabled') el.setAttribute('aria-disabled', 'true');
+    else el.removeAttribute('aria-disabled');
     el.setAttribute('aria-label', title);
     iconHost.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[state]}</svg>`;
   };
@@ -82,6 +89,6 @@ export function createDownloadButton(opts: { done: boolean; onClick: () => void 
     setState((el.dataset.state as ButtonState | undefined) ?? 'idle');
   };
 
-  setState(opts.done ? 'done' : 'idle');
+  setState(opts.state);
   return { el, setState, adopt };
 }

@@ -39,6 +39,27 @@ export function getTweetAuthor(article: HTMLElement): string | null {
   return statusMatch(article)?.[1] ?? null;
 }
 
+/** 첫 인용 트윗(인용 프레임의 data-href, 없으면 프레임 안 첫 status 링크). 없으면 null. */
+export function getQuotedTweet(article: HTMLElement): { id: string; screenName: string } | null {
+  const frame = article.querySelector<HTMLElement>(SEL.quoteFrame);
+  if (!frame) return null;
+  const hrefs: string[] = [];
+  const dataHref = frame.getAttribute('data-href');
+  if (dataHref) hrefs.push(dataHref);
+  for (const a of Array.from(frame.querySelectorAll<HTMLAnchorElement>(SEL.statusLink))) hrefs.push(pathOf(a));
+  for (const h of hrefs) {
+    let path = h;
+    try {
+      path = new URL(h, location.href).pathname;
+    } catch {
+      // 상대 경로 그대로 시도
+    }
+    const m = path.match(STATUS_RE);
+    if (m) return { id: m[2], screenName: m[1] };
+  }
+  return null;
+}
+
 /** 답글·재게시·좋아요 등이 모인 액션 바(미디어 플레이어의 role=group은 제외). */
 export function getActionBar(article: HTMLElement): HTMLElement | null {
   const groups = article.querySelectorAll<HTMLElement>(SEL.actionBar);

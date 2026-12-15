@@ -131,6 +131,7 @@ export function drainEarlyBuffer(): void;
 // tweet.ts
 export function getTweetId(article: HTMLElement): string | null;      // time을 감싼 a[href*="/status/"]
 export function getTweetAuthor(article: HTMLElement): string | null;  // screen_name (@ 없이)
+export function getQuotedTweet(article: HTMLElement): { id: string; screenName: string } | null; // 첫 인용 프레임(data-href, 없으면 프레임 안 status 링크). 없으면 null
 export function getActionBar(article: HTMLElement): HTMLElement | null; // [role="group"]
 ```
 
@@ -192,10 +193,23 @@ export function downloadTweet(t: TweetMedia, template: string, onProgress?: (don
 
 // settings.ts — ctx.storage 사용. 키 'template'(공백이면 DEFAULT_TEMPLATE). 다운로드 기록은 저장하지 않는다
 //   previewFilename(template): 고정 예시 트윗(XDevelopers, 사진 jpg)으로 formatFilename 결과를 돌려준다(패널 미리보기용)
-// button.ts — 액션 바 버튼 렌더, 상태: idle / loading / done / error
+// dom-fallback.ts — 범위 scope: 'own'(인용 프레임 밖) | 'quote'(첫 인용 프레임 안)
+//   collectFromDom(article, scope, tweetId, screenName): TweetMedia | null  — 사진·GIF만 수집(캐시에 없을 때의 마지막 수단)
+//   hasUnsupportedVideo(article, scope): boolean — GIF 아닌 video 또는 ext_tw_video_thumb/amplify_video_thumb 썸네일이 있으면 true
+//   hasMediaInDom(article, scope): boolean — media·tweet_video_thumb·동영상 썸네일 img 또는 video가 있으면 true(프로필 사진 제외).
+//     인용 프레임 안 동영상은 video 없이 썸네일 img만 렌더되므로 썸네일도 미디어로 친다
+// menu.ts — 앵커 근처 팝오버(getRoot()의 shadow 안, 자체 <style>). 한 번에 하나, 같은 앵커 재호출은 토글(닫기)
+//   openTargetMenu(anchor, items: { label; done?; onSelect }[]): void / closeTargetMenu(): void
+//   바깥 pointerdown·Esc·스크롤·resize로 닫힘, 열릴 때 첫 항목 포커스
+// button.ts — 액션 바 버튼 렌더, 상태: idle / loading / done / error / disabled
+//   disabled: 흐리게, aria-disabled, 툴팁·aria-label "받을 미디어 없음", 클릭 무시. createDownloadButton({ state, onClick })
 // index.ts — defineFeature({ id: 'downloader', name: '미디어 다운로더', defaultEnabled: true, setup })
 //   setup에서 ctx.settings.text('template', 미리보기=previewFilename)를 등록. prompt/confirm 미사용
-//   받은 tweetId는 메모리 Set에만 두어 이번 페이지 동안만 버튼을 done으로 표시한다(새로고침하면 비워짐)
+//   받기 대상은 본 트윗 / 인용 트윗(getQuotedTweet). 각각 "미디어 있음" = mediaStore 캐시 또는 hasMediaInDom.
+//   대상 0개 → 버튼 disabled(article을 MutationObserver로 지켜보다 활성화되면 해제), 1개 → 바로 받기,
+//   2개 → openTargetMenu로 선택("모두" 항목 없음). 인용 트윗은 자기 TweetMedia(자기 id·작성자)로 받아 파일명도 인용 트윗 기준
+//   done Set은 "실제로 받은 대상 트윗 ID"(본 또는 인용)만 메모리에 둔다(저장 안 함, 새로고침하면 비워짐).
+//   사용 가능한 대상이 모두 done이면 버튼 done. x:graphql로 캐시가 갱신되면 해당 트윗(본·인용 색인)의 버튼만 갱신. loading·error는 갱신이 덮지 않음
 ```
 
 ## 메타데이터
