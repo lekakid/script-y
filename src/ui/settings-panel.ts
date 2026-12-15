@@ -125,37 +125,16 @@ function renderToggle(item: ToggleItem, small: boolean): HTMLElement {
 let selectSeq = 0;
 
 function renderSelect(item: SelectItem): HTMLElement {
-  const box = el('div', 'y-row y-blk');
   const cur = readSelect(item);
-  if (item.display === 'segmented') {
-    const labelId = `y-select-${selectSeq++}`;
-    const label = el('div', 'y-label', item.label);
-    label.id = labelId;
-    const seg = el('div', 'y-seg');
-    seg.setAttribute('role', 'radiogroup');
-    seg.setAttribute('aria-labelledby', labelId);
-    const buttons: HTMLButtonElement[] = [];
-    const paint = (value: string) => {
-      buttons.forEach((b, i) => {
-        const on = item.options[i].value === value;
-        b.setAttribute('aria-checked', String(on));
-        b.classList.toggle('y-on', on);
-      });
-    };
-    for (const o of item.options) {
-      const b = el('button', undefined, o.label);
-      b.type = 'button';
-      b.setAttribute('role', 'radio');
-      b.addEventListener('click', () => paint(writeSelect(item, o.value)));
-      buttons.push(b);
-      seg.append(b);
-    }
-    paint(cur);
-    box.append(label, seg);
-  } else {
+  if (item.display !== 'segmented') {
+    // 드롭다운: 토글과 같은 줄 배치(왼쪽 라벨·설명, 오른쪽 드롭다운)
+    const row = el('div', 'y-row');
     const id = `y-select-${selectSeq++}`;
-    const label = el('label', 'y-label', item.label);
+    const t = el('div', 'y-t');
+    const label = el('label', undefined, item.label);
     label.htmlFor = id;
+    t.append(label);
+    if (item.hint) t.append(el('small', 'y-sub', item.hint));
     const select = el('select', 'y-input');
     select.id = id;
     for (const o of item.options) {
@@ -167,8 +146,34 @@ function renderSelect(item: SelectItem): HTMLElement {
     select.addEventListener('change', () => {
       select.value = writeSelect(item, select.value);
     });
-    box.append(label, select);
+    row.append(t, select);
+    return row;
   }
+  const box = el('div', 'y-row y-blk');
+  const labelId = `y-select-${selectSeq++}`;
+  const label = el('div', 'y-label', item.label);
+  label.id = labelId;
+  const seg = el('div', 'y-seg');
+  seg.setAttribute('role', 'radiogroup');
+  seg.setAttribute('aria-labelledby', labelId);
+  const buttons: HTMLButtonElement[] = [];
+  const paint = (value: string) => {
+    buttons.forEach((b, i) => {
+      const on = item.options[i].value === value;
+      b.setAttribute('aria-checked', String(on));
+      b.classList.toggle('y-on', on);
+    });
+  };
+  for (const o of item.options) {
+    const b = el('button', undefined, o.label);
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.addEventListener('click', () => paint(writeSelect(item, o.value)));
+    buttons.push(b);
+    seg.append(b);
+  }
+  paint(cur);
+  box.append(label, seg);
   if (item.hint) box.append(el('p', 'y-sub', item.hint));
   return box;
 }

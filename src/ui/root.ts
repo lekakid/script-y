@@ -60,6 +60,7 @@ button{font:inherit;color:inherit}
 .y-label{display:block;margin-bottom:8px;font-size:14px}
 .y-inline{display:flex;gap:6px;align-items:center}
 .y-input{width:100%;flex:1;min-width:0;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--fg);font:inherit;font-size:14px}
+select.y-input{width:auto;flex:none;max-width:60%}
 .y-input:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .y-preview{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--soft);font-size:12px;font-family:ui-monospace,Consolas,monospace;word-break:break-all}
 .y-saved{font-size:12px;color:var(--ok);opacity:0;transition:opacity .2s;white-space:nowrap}
