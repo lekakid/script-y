@@ -66,10 +66,26 @@ export interface SelectSettingOptions {
   onChange?: (value: string) => void;
 }
 
+export interface RangeSettingOptions {
+  /** ctx.storage 키 */
+  key: string;
+  label: string;
+  default: number;
+  /** 고를 수 있는 값 목록(슬라이더 눈금 순서). 저장은 값 자체를 한다. */
+  values: number[];
+  /** 현재 값 표시 문자열(없으면 String(value)) */
+  format?: (value: number) => string;
+  hint?: string;
+  group?: string;
+  /** 저장 직후 호출 */
+  onChange?: (value: number) => void;
+}
+
 export type SettingsItem =
   | ({ kind: 'text'; storage: ScopedStorage } & TextSettingOptions)
   | ({ kind: 'toggle'; storage: ScopedStorage } & ToggleSettingOptions)
   | ({ kind: 'select'; storage: ScopedStorage } & SelectSettingOptions)
+  | ({ kind: 'range'; storage: ScopedStorage } & RangeSettingOptions)
   | ({ kind: 'action' } & ActionSettingOptions);
 
 export interface SettingsSection {
@@ -83,6 +99,7 @@ export interface SettingsApi {
   action(opts: ActionSettingOptions): void;
   toggle(opts: ToggleSettingOptions): void;
   select(opts: SelectSettingOptions): void;
+  range(opts: RangeSettingOptions): void;
 }
 
 const sections = new Map<string, SettingsSection>();
@@ -121,6 +138,10 @@ export function createSettings(
     },
     select(opts) {
       section.items.push({ kind: 'select', storage, ...opts });
+      notify();
+    },
+    range(opts) {
+      section.items.push({ kind: 'range', storage, ...opts });
       notify();
     },
   };
@@ -175,6 +196,20 @@ export function writeToggle(item: Extract<SettingsItem, { kind: 'toggle' }>, val
 export function readSelect(item: Extract<SettingsItem, { kind: 'select' }>): string {
   const v = item.storage.get<string>(item.key, item.default);
   return typeof v === 'string' && item.options.some((o) => o.value === v) ? v : item.default;
+}
+
+/** range 항목의 현재 값(저장값이 number이고 values에 있어야 하며, 아니면 default) */
+export function readRange(item: Extract<SettingsItem, { kind: 'range' }>): number {
+  const v = item.storage.get<unknown>(item.key, item.default);
+  return typeof v === 'number' && item.values.includes(v) ? v : item.default;
+}
+
+/** range 항목 저장(values에 없으면 default 저장) 후 onChange */
+export function writeRange(item: Extract<SettingsItem, { kind: 'range' }>, value: number): number {
+  const next = item.values.includes(value) ? value : item.default;
+  item.storage.set(item.key, next);
+  item.onChange?.(next);
+  return next;
 }
 
 /** select 항목 저장(options에 없으면 default 저장) 후 onChange */

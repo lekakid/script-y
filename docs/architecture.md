@@ -10,7 +10,8 @@ src/
 ├─ features/          # 기능 단위. 기능 폴더끼리 서로 import 금지
 │  ├─ index.ts        # 기능 레지스트리 배열
 │  ├─ downloader/
-│  └─ layout/         # 화면 폭·메뉴·피드 숨김(css.ts, options.ts, edit-mode.ts)
+│  ├─ layout/         # 화면 폭·메뉴·사이드바·액션 바 숨김(css.ts, options.ts, edit-mode.ts)
+│  └─ feed-filter/    # 광고·팔로우 추천·인증 계정 게시물 거르기(css.ts, users.ts, verified.ts)
 ├─ core/              # 기능 시스템: feature, registry, events, settings
 ├─ x/                 # X 사이트 지식: 후킹, 옵저버, 라우터, 셀렉터, 트윗 DOM
 ├─ lib/               # 사이트 무관 유틸: storage, menu, style, toast, log
@@ -71,11 +72,13 @@ export interface TextSettingOptions { key: string; label: string; default: strin
 export interface ActionSettingOptions { label: string; confirm?: string; description?: string; prominent?: boolean; closePanel?: boolean; group?: string; badge?: () => string; tone?: 'default' | 'danger'; run: () => void | Promise<void>; }
 export interface ToggleSettingOptions { key: string; label: string; default: boolean; hint?: string; group?: string; layout?: 'grid'; onChange?: (value: boolean) => void; }
 export interface SelectSettingOptions { key: string; label: string; default: string; options: { value: string; label: string }[]; hint?: string; group?: string; display?: 'list' | 'segmented'; onChange?: (value: string) => void; }
-export interface SettingsApi { text(opts: TextSettingOptions): void; action(opts: ActionSettingOptions): void; toggle(opts: ToggleSettingOptions): void; select(opts: SelectSettingOptions): void; }
+export interface RangeSettingOptions { key: string; label: string; default: number; values: number[]; format?: (value: number) => string; hint?: string; group?: string; onChange?: (value: number) => void; }
+export interface SettingsApi { text(opts: TextSettingOptions): void; action(opts: ActionSettingOptions): void; toggle(opts: ToggleSettingOptions): void; select(opts: SelectSettingOptions): void; range(opts: RangeSettingOptions): void; }
 // group: 같은 섹션 안에서 항목을 묶는 소제목. 패널은 직전 항목과 group이 다르고 group이 있으면 그 앞에 소제목을 그린다.
 // toggle layout:'grid' — 같은 group 안에서 이어진 grid 토글끼리 2열로 배치(짧은 라벨용). select display:'segmented' — 이어 붙인 버튼 막대.
 // action prominent — 강조 카드(설명 + 버튼), closePanel — run 전에 패널을 닫음.
-// toggle/select는 바꾸는 즉시 저장하고 onChange를 부른다(저장 버튼 없음, 기능 켜기/끄기와 달리 새로고침 불필요).
+// range — values 목록(슬라이더 눈금 순서)에서 값 하나를 고르는 슬라이더. 저장은 값 자체(숫자). format이 없으면 String(value)로 표시.
+// toggle/select/range는 바꾸는 즉시 저장하고 onChange를 부른다(저장 버튼 없음, 기능 켜기/끄기와 달리 새로고침 불필요).
 
 export function createSettings(featureId: string, featureName: string, storage: ScopedStorage): { api: SettingsApi; dispose(): void }; // registry 전용
 export function getSettingsSections(): SettingsSection[];            // 항목이 있는 섹션만, 등록 순서
@@ -86,6 +89,8 @@ export function readToggle(item): boolean;                           // 저장�
 export function writeToggle(item, value: boolean): boolean;          // 저장 후 onChange
 export function readSelect(item): string;                            // 저장값이 options의 value가 아니면 default
 export function writeSelect(item, value: string): string;           // options에 없으면 default로 저장, 저장 후 onChange
+export function readRange(item): number;                            // 저장값이 number이고 values에 있으면 그 값, 아니면 default
+export function writeRange(item, value: number): number;           // values에 없으면 default로 저장, 저장 후 onChange, 저장한 값 반환
 ```
 
 ### `src/core/registry.ts`
@@ -127,7 +132,7 @@ export function installInterceptor(): void;    // document-start에 즉시 호�
 
 // ssr.ts — 상세 화면·검색 등 직접 진입한 SSR 페이지는 API 요청 없이 데이터가 HTML의 src 없는 인라인 <script>(data-tsr-stream-part 속성이
 //   없는 것도 있다)에 JSON 문자열로 들어 있다. 이 script는 실행 직후 스스로 삭제되고, 추가 시점엔 텍스트가 일부만 있으며 삭제 시점에 완전하다.
-//   그래서 document-start에 MutationObserver로 removedNodes의 script를 읽어, hasSsrData(미디어 키 포함)일 때만 JSON을 꺼내
+//   그래서 document-start에 MutationObserver로 removedNodes의 script를 읽어, hasSsrData(미디어 키 `media_entities2`·`extended_entities` 또는 사용자 키 `is_blue_verified` 포함)일 때만 JSON을 꺼내
 //   bus.emit('x:graphql', { operation: 'ssr', ... }). 설치 시 이미 문서에 있는 script도 한 번 훑는다. (관찰 로직은 ssr-observe.ts의 observeSsrScripts, 순수 함수는 ssr-extract.ts의 extractSsrJson·hasSsrData)
 export function installSsrCollector(): void;   // document-start에 즉시 호출, 중복 설치 방지
 
@@ -142,7 +147,8 @@ export function startRouter(): void;
 //   drainEarlyBuffer(): claimed=true로 넘겨받고 bus.emit('x:graphql')로 재생 후 배열을 비운다. 버퍼가 없으면(운영) 즉시 반환
 export function drainEarlyBuffer(): void;
 
-// selectors.ts — 모든 DOM 셀렉터 상수. SEL_LAYOUT은 layout 기능용(앱 프레임·가운데 열·aside·사이드바 블록(검색창·Premium·트렌드·팔로우 추천·연관된 사람)·왼쪽 메뉴 링크(href 기준)·게시물 액션 바 버튼(actionItem(action)·actionBookmark(display:contents span을 감싼 div)·actionGrok)·타임라인 셀·광고/팔로우 추천 셀·홈 탭)
+// selectors.ts — 모든 DOM 셀렉터 상수. SEL_LAYOUT은 layout 기능용(앱 프레임·가운데 열·aside·사이드바 블록(검색창·Premium·트렌드·팔로우 추천·연관된 사람)·왼쪽 메뉴 링크(href 기준)·게시물 액션 바 버튼(actionItem(action)·actionBookmark(display:contents span을 감싼 div)·actionGrok)).
+//   SEL_FEED는 feed-filter용: cell(타임라인 셀)·adCell·whoToFollowCell·verifiedBadge(작성자 영역 `[id$="-author"]` 안의 파란 인증 아이콘 `use[href="#icon-verified-premium-color"]`; 금색 business·회색 정부 아이콘은 대상 아님)
 //   (SSR script는 셀렉터가 아니라 src 없는 script 전체를 보고 hasSsrData로 거른다)
 //   SEL_MEDIA_VIEWER — 미디어 보기 모달: surface(모달 표면), toolbar(오른쪽 위 » 버튼을 감싼 div, 클래스 기반)
 // tweet.ts
@@ -166,7 +172,7 @@ export function mountLauncher(features: Feature[], onOpen: (features: Feature[])
 export function unmountLauncher(): void;     // 버튼 제거, 재마운트 가능 상태로
 
 // settings-panel.ts — 탭형 대화상자: 왼쪽 기능 탭(켜짐 표시), 오른쪽 머리에 이름·description·기능 켜기 스위치(setFeatureEnabled),
-//   본문에 그 기능의 섹션(getSettingsSections). 아래 막대에 "새로고침 후 반영" 안내 + 새로고침 버튼. 꺼진 기능 탭은 빈 상태 안내
+//   본문에 그 기능의 섹션(getSettingsSections). range 항목은 블록 배치(윗줄 라벨 + 오른쪽 현재 값, 아래 `<input type=range>`가 values 인덱스를 오감, aria-valuetext=표시 문자열; `input`은 표시만, `change`에서 writeRange 저장). 아래 막대에 "새로고침 후 반영" 안내 + 새로고침 버튼. 꺼진 기능 탭은 빈 상태 안내
 export function openSettingsPanel(features: Feature[], featureId?: string): void; // featureId: 처음 열 탭(없으면 첫 기능)
 export function closeSettingsPanel(): void;  // 열린 패널 닫기
 
@@ -279,22 +285,49 @@ export function downloadTweet(t: TweetMedia, template: string, opts?: DownloadOp
 | `data-y-layout-hide-aside` | 공백 구분 블록 id 목록 | 오른쪽 사이드바의 해당 블록(검색창·Premium·트렌드·팔로우 추천·연관된 사람) 숨김 |
 | `data-y-layout-hide-nav` | 공백 구분 메뉴 id 목록 | 해당 왼쪽 메뉴 링크(`a[href]`) 숨김 |
 | `data-y-layout-hide-action` | 공백 구분 버튼 id 목록 | 게시물 액션 바의 해당 버튼(답글·재게시·마음에 들어요·북마크·공유·Grok 설명) 숨김 |
-| `data-y-layout-hide-ads` | (값 없음) | 광고 셀 숨김 |
-| `data-y-layout-hide-wtf` | (값 없음) | 타임라인의 팔로우 추천 셀 숨김 |
 
-- 셀 숨김은 `display:none`·`height:0`이 아니라 `height:1px; overflow:hidden; visibility:hidden`(li에 적용)이다. 타임라인이 가상 스크롤(li가 absolute + translateY)이라 display:none/height:0이면 크기를 다시 재지 않아 빈 공간이 남고, 1px이면 재측정되어 빈자리가 사라진다.
-- 설정 저장 키(ctx.storage): `width`(select), `hideRight`, `aside.<id>`, `nav.<id>`, `action.<id>`, `hideAds`, `hideWhoToFollow`(toggle).
+- 설정 저장 키(ctx.storage): `width`(select), `hideRight`, `aside.<id>`, `nav.<id>`, `action.<id>`.
 - 설정 패널: 맨 위 강조 액션 '편집 시작'(closePanel), 폭은 segmented, 메뉴 토글은 라벨이 메뉴 이름뿐인 grid(그룹 '왼쪽 메뉴에서 숨기기').
 
 ### 화면 편집 모드 (`edit-mode.ts`)
 `startEditMode(opts): () => void` — 실제 x.com 화면에서 숨길 요소를 눌러 고르고 타임라인 폭을 끌어서 정한다. 반환값은 즉시 종료(정리) 함수.
 - 시작하면 `<html>`에 `data-y-layout-editing`을 붙인다. 편집 중에는 숨김 규칙이 꺼지고(`:not([data-y-layout-editing])`), 숨긴 대상은 반투명 + 빨간 빗금으로 보인다. 셀도 1px로 접지 않는다.
-- 대상 ↔ 설정 키: `nav.<id>` ↔ `navLink(href)`, `action.<id>` ↔ 액션 버튼 셀렉터(광고 셀·사이드바보다 우선: 광고 안의 버튼을 눌러도 버튼이 잡힌다), `aside.<id>` ↔ 블록 셀렉터(전체 aside보다 우선: 블록 위는 그 블록만, 블록 사이 빈 곳은 사이드바 전체), `hideRight` ↔ `aside`, `hideAds` ↔ `adCell`, `hideWhoToFollow` ↔ `whoToFollowCell`. 대상을 누르면 그 값을 뒤집어 저장하고 즉시 반영한다.
+- 대상 ↔ 설정 키: `nav.<id>` ↔ `navLink(href)`, `action.<id>` ↔ 액션 버튼 셀렉터(사이드바보다 우선), `aside.<id>` ↔ 블록 셀렉터(전체 aside보다 우선: 블록 위는 그 블록만, 블록 사이 빈 곳은 사이드바 전체), `hideRight` ↔ `aside`. 대상을 누르면 그 값을 뒤집어 저장하고 즉시 반영한다.
 - 문서 캡처 단계에서 click·pointerdown·mousedown·auxclick을 막아 x.com의 원래 동작(링크 이동 등)을 막는다. Y UI(`#y-root`) 안의 이벤트는 건드리지 않는다.
 - 올려 둔 대상 표시, 폭 손잡이, 아래쪽 막대('변경 n개' · 되돌리기 · 완료)는 `getRoot()` shadow 안의 고정 레이어에 그린다(x.com DOM에 요소를 넣지 않음). 위치는 스크롤·resize에 rAF로 따라간다.
 - 폭 손잡이: `main` 오른쪽 끝. 끌면 가장 가까운 WIDTH_OPTIONS 단계로 붙고, 1000px 단계를 충분히 넘기면 `max`.
 - 되돌리기: 편집 시작 때의 값으로 복원. 완료·Esc: 종료 후 `ui:open-settings { featureId: 'layout' }`.
 - 기능 정리(stop)·HMR 때 편집 모드도 종료한다(이때는 설정을 다시 열지 않음).
+
+## feed-filter 기능 내부 계약 (`src/features/feed-filter/`)
+
+`defineFeature({ id: 'feedFilter', name: '피드 필터', defaultEnabled: true })`. 타임라인에서 광고·팔로우 추천·인증(파란 마크) 계정 게시물을 걸러낸다. layout 코드는 import하지 않는다.
+
+```ts
+// css.ts
+export const ATTR: { hideAds: 'data-y-feed-hide-ads'; hideWhoToFollow: 'data-y-feed-hide-wtf' };  // <html> 속성
+export const ARTICLE_ATTR = 'data-y-feed-hidden';                                                  // 가릴 article 속성
+export const COLLAPSE: string;                                    // height:1px !important;overflow:hidden !important;visibility:hidden
+export function feedAttrs(state: { hideAds: boolean; hideWhoToFollow: boolean }): Record<string, string | null>; // null이면 제거
+export function buildFeedCss(): string;
+// users.ts
+export interface UserInfo { blue: boolean; type: string | null; followers: number | null; following: boolean; }
+export function parseUsers(json: unknown): Map<string, UserInfo>;   // 키: screen_name 소문자
+export class UserStore { ingest(json): void; get(screenName): UserInfo | undefined; size; clear(); }  // 최대 5000명, 오래된 것부터 제거
+export const userStore: UserStore;
+// verified.ts
+export interface VerifiedOptions { enabled: boolean; maxFollowers: number | null; exceptFollowing: boolean; }
+export function shouldHide(input: { badge: boolean; user?: UserInfo; opts: VerifiedOptions }): 'hide' | 'show' | 'unknown';
+export const LIMIT_ALL = -1;                                       // 슬라이더 '모두 숨김' 값(Infinity는 JSON 저장 불가)
+export function formatFollowerLimit(n: number): string;   // 0 → '꺼 둠', LIMIT_ALL → '모두', 그 외 '<n> 미만'(만·천 단위 정수면 'N만'/'N천', 아니면 숫자)
+```
+
+- CSS: `html[data-y-feed-hide-ads] <adCell>`, `html[data-y-feed-hide-wtf] <whoToFollowCell>`, `main ul > li[data-index]:has(article[data-y-feed-hidden])`에 `COLLAPSE`. 타임라인이 가상 스크롤(li가 absolute + translateY)이라 display:none/height:0이면 크기를 다시 재지 않아 빈 공간이 남고, 1px이면 재측정되어 빈자리가 사라진다. 가상 스크롤이 li를 재활용하므로 인증 숨김 표시는 li가 아니라 article에 붙인다. 편집 모드(빗금 표시)는 없다.
+- 저장 키(ctx.storage): `hideAds`, `hideWhoToFollow`(toggle, 그룹 '피드'), `verifiedLimit`(range, 숫자, 기본 0, values `0·100·500·1000·2000·5000·10000·20000·50000·100000·200000·500000·1000000·-1`, 라벨 '인증 마크(파란색) 계정 게시물 숨기기'. 0 = 꺼 둠(enabled false), 양수 = 팔로워가 그보다 적으면 숨김(maxFollowers), -1(LIMIT_ALL) = 팔로워 수와 상관없이 모두 숨김(maxFollowers null). 오른쪽으로 갈수록 넓게 숨긴다. 저장값이 values에 없으면 0), `verifiedExceptFollowing`(toggle, 기본 true)(그룹 '인증 계정'). setup에서 `hideAds`/`hideWhoToFollow`가 아직 없으면 `createStorage('layout')`의 같은 키가 true일 때 복사한다(이전 버전 설정 이전).
+- 사용자 정보: `x:graphql`(operation `'ssr'` 포함) json을 재귀 탐색해 `__typename === 'User'`이고 `core.screen_name`이 있는 노드에서 `verification.is_blue_verified`·`verification.verified_type`·`relationship_counts.followers`·`relationship_perspectives.following`을 뽑는다. 새 정보에 followers가 없으면 기존 값을 덮지 않고, verification·perspectives 객체가 없으면 기존 blue·type·following을 보존한다.
+- 판정 규칙(`shouldHide`): enabled 아니면 show → DOM에 파란 배지 없으면 show → `user.type`이 있으면(기업·정부) show → exceptFollowing이면 user 없음 unknown, following이면 show → maxFollowers null이면 hide → followers 모름 unknown → followers < maxFollowers면 hide, 아니면 show. unknown은 일단 보여 두고 정보가 오면 다시 판정한다.
+- 동작: `x:tweet`마다 article 판정(작성자 = `getTweetAuthor`, 배지 = 인용 프레임 밖 작성자 영역의 `SEL_FEED.verifiedBadge`). 상세 화면 본문(URL의 status id == `getTweetId(article)`)은 제외. hide면 article에 `data-y-feed-hidden`. unknown은 pending에 두고 `x:graphql`로 사용자 정보가 갱신되면 pending(연결된 것만)을 다시 판정. 설정 `onChange`와 `x:route`는 처리한 article 전체를 다시 판정한다(연결이 끊긴 것은 버림). 정리 시 style·html 속성·article 속성·구독을 모두 제거한다.
+- 한계: 팔로워 수는 X 응답 데이터에서만 얻고 응답 시점의 값이며 메모리에만 최대 5000명을 둔다. 모르면 보여 둔다. 재게시는 원작자 기준으로 판정하고 인용 트윗 작성자는 판정하지 않는다. 광고 게시물은 작성 시각 링크가 없어 `x:tweet`이 발행되지 않으므로 인증 판정 대상이 아니다(광고 숨김으로 가린다).
 
 ## 메타데이터
 `userscript.meta.ts`: `match` x.com·twitter.com, `'run-at': 'document-start'`, `connect: ['pbs.twimg.com', 'video.twimg.com']`.

@@ -40,10 +40,12 @@ describe('설정 패널', () => {
   let sa: ScopedStorage & { m: Map<string, unknown> };
   let handles: { dispose(): void }[] = [];
   const run = vi.fn();
+  const rangeChange = vi.fn();
 
   beforeEach(() => {
     enabled.clear();
     run.mockReset();
+    rangeChange.mockReset();
     sa = memStorage();
     const ha = createSettings('pa', '기능 A', sa);
     ha.api.toggle({ key: 't1', label: 'T1', default: false, group: '메뉴', layout: 'grid' });
@@ -58,6 +60,15 @@ describe('설정 패널', () => {
         { value: 'a', label: 'A' },
         { value: 'b', label: 'B' },
       ],
+    });
+    ha.api.range({
+      key: 'r',
+      label: '기준',
+      default: 0,
+      values: [0, 100, 1000],
+      format: (v) => (v === 0 ? '없음' : `${v} 미만`),
+      hint: '범위 설명',
+      onChange: rangeChange,
     });
     ha.api.action({ label: '편집 시작', prominent: true, closePanel: true, description: '설명', run });
     const hb = createSettings('pb', '기능 B', memStorage());
@@ -97,6 +108,32 @@ describe('설정 패널', () => {
     radios[1].click();
     expect(sa.m.get('s')).toBe('b');
     expect(radios[1].getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('range는 라벨·값 표시·hint를 그리고, input은 표시만, change는 저장한다', () => {
+    openSettingsPanel([a], 'pa');
+    const input = q<HTMLInputElement>('input.y-range');
+    expect(input.max).toBe('2');
+    expect(input.value).toBe('0');
+    expect(q('.y-rval').textContent).toBe('없음');
+    expect(input.closest('.y-row')!.querySelector('.y-label')!.textContent).toBe('기준');
+    expect(input.closest('.y-row')!.querySelector('p.y-sub')!.textContent).toBe('범위 설명');
+    input.value = '2';
+    input.dispatchEvent(new Event('input'));
+    expect(q('.y-rval').textContent).toBe('1000 미만');
+    expect(input.getAttribute('aria-valuetext')).toBe('1000 미만');
+    expect(sa.m.has('r')).toBe(false);
+    expect(rangeChange).not.toHaveBeenCalled();
+    input.dispatchEvent(new Event('change'));
+    expect(sa.m.get('r')).toBe(1000);
+    expect(rangeChange).toHaveBeenCalledWith(1000);
+  });
+
+  it('range는 저장된 값 위치로 시작한다', () => {
+    sa.m.set('r', 100);
+    openSettingsPanel([a], 'pa');
+    expect(q<HTMLInputElement>('input.y-range').value).toBe('1');
+    expect(q('.y-rval').textContent).toBe('100 미만');
   });
 
   it('closePanel 액션은 패널을 닫고 run을 부른다', () => {

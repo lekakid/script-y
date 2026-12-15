@@ -8,8 +8,6 @@ export const ATTR = {
   hideAside: 'data-y-layout-hide-aside',
   hideNav: 'data-y-layout-hide-nav',
   hideAction: 'data-y-layout-hide-action',
-  hideAds: 'data-y-layout-hide-ads',
-  hideWhoToFollow: 'data-y-layout-hide-wtf',
   /** 화면 편집 모드 중에만 붙는다. 있으면 숨김 규칙이 꺼진다 */
   editing: 'data-y-layout-editing',
 } as const;
@@ -26,16 +24,8 @@ export function layoutAttrs(state: LayoutState): Record<string, string | null> {
     [ATTR.hideAside]: aside.length ? aside.join(' ') : null,
     [ATTR.hideNav]: nav.length ? nav.join(' ') : null,
     [ATTR.hideAction]: action.length ? action.join(' ') : null,
-    [ATTR.hideAds]: state.hideAds ? '' : null,
-    [ATTR.hideWhoToFollow]: state.hideWhoToFollow ? '' : null,
   };
 }
-
-/**
- * 타임라인 셀을 줄이는 선언. display:none·height:0은 가상 스크롤이 크기를 다시 재지 않아 빈 공간이 남으므로
- * 1px로 줄여 재측정시킨다.
- */
-const COLLAPSE = 'height:1px !important;overflow:hidden !important;visibility:hidden';
 
 /**
  * 기본 프레임 폭에서 가운데 열(600px)을 뺀 나머지 = 왼쪽 메뉴 + 오른쪽 사이드바 폭.
@@ -92,27 +82,18 @@ export function buildLayoutCss(): string {
     rules.push(`html[${ATTR.hideAction}~="${a.id}"]${ne} ${a.selector}{display:none !important}`);
   }
 
-  rules.push(
-    `html[${ATTR.hideAds}]${ne} ${S.adCell}{${COLLAPSE}}`,
-    `html[${ATTR.hideWhoToFollow}]${ne} ${S.whoToFollowCell}{${COLLAPSE}}`,
-  );
-
   // 편집 모드: 숨김 대상은 지우지 않고 반투명 + 빨간 빗금으로 표시, 대상 위에서는 손가락 커서
   const ed = `html[${ATTR.editing}]`;
   const mark =
     'opacity:.45 !important;background:repeating-linear-gradient(45deg,rgba(244,33,46,.18) 0 6px,transparent 6px 12px) !important;outline:1px dashed rgba(244,33,46,.6) !important;outline-offset:-1px !important';
   const targets = [
     S.aside,
-    S.adCell,
-    S.whoToFollowCell,
     ...ASIDE_ITEMS.map((a) => a.selector),
     ...NAV_ITEMS.map((n) => S.navLink(n.href)),
     ...ACTION_ITEMS.map((a) => a.selector),
   ];
   rules.push(
     `${ed}[${ATTR.hideRight}] ${S.aside}{${mark}}`,
-    `${ed}[${ATTR.hideAds}] ${S.adCell}{${mark}}`,
-    `${ed}[${ATTR.hideWhoToFollow}] ${S.whoToFollowCell}{${mark}}`,
   );
   for (const a of ASIDE_ITEMS) rules.push(`${ed}[${ATTR.hideAside}~="${a.id}"] ${a.selector}{${mark}}`);
   for (const n of NAV_ITEMS) rules.push(`${ed}[${ATTR.hideNav}~="${n.id}"] ${S.navLink(n.href)}{${mark}}`);

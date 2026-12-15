@@ -60,10 +60,16 @@ export const SEL_LAYOUT = {
   /** 액션 바의 Grok 설명 버튼: 고정 속성이 없어, 바로 뒤 형제 div 안에 북마크가 있는 버튼으로 고른다(없는 게시물도 있다) */
   actionGrok:
     'article [role="group"] > div > button:not([data-engagement-action]):has(+ div [data-engagement-action="bookmark"])',
+} as const;
+
+/** feed-filter 기능이 쓰는 타임라인 셀렉터 */
+export const SEL_FEED = {
   /** 가상 스크롤 타임라인 셀(position:absolute + translateY) */
   cell: 'main ul > li[data-index]',
   /** 광고 셀: article이 있고, promoted 표시가 있거나 작성 시각 링크가 없다 */
   adCell: 'main ul > li[data-index]:has([role="article"]):is(:has([id$="-promoted"]), :not(:has(a[id$="-time"])))',
   /** 팔로우 추천 셀: h2가 있고 article이 없다 */
   whoToFollowCell: 'main ul > li[data-index]:has(h2):not(:has([role="article"]))',
+  /** 작성자 영역 안의 파란 인증 아이콘(금색 #icon-verified-business-color, 회색 정부 아이콘은 대상 아님) */
+  verifiedBadge: '[id$="-author"] use[href="#icon-verified-premium-color"]',
 } as const;

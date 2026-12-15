@@ -20,13 +20,11 @@ interface Target {
 
 const TARGETS: Target[] = [
   ...NAV_ITEMS.map((n) => ({ key: `nav.${n.id}`, selector: S.navLink(n.href) })),
-  // 게시물 액션 버튼은 광고 셀(hideAds)·사이드바보다 먼저 검사한다(광고 안의 버튼도 버튼이 잡히도록)
+  // 게시물 액션 버튼은 사이드바보다 먼저 검사한다
   ...ACTION_ITEMS.map((a) => ({ key: `action.${a.id}`, selector: a.selector })),
   // 사이드바 블록은 aside 전체보다 먼저 검사한다(블록 위는 그 블록만, 빈 곳은 사이드바 전체)
   ...ASIDE_ITEMS.map((a) => ({ key: `aside.${a.id}`, selector: a.selector })),
   { key: 'hideRight', selector: S.aside },
-  { key: 'hideAds', selector: S.adCell },
-  { key: 'hideWhoToFollow', selector: S.whoToFollowCell },
 ];
 
 /** 폭 단계: 값('' = 기본 600px) ↔ px */
@@ -78,8 +76,6 @@ export function startEditMode(opts: EditModeOptions): () => void {
   const snapKeys = [
     'width',
     'hideRight',
-    'hideAds',
-    'hideWhoToFollow',
     ...ASIDE_ITEMS.map((a) => `aside.${a.id}`),
     ...NAV_ITEMS.map((n) => `nav.${n.id}`),
     ...ACTION_ITEMS.map((a) => `action.${a.id}`),

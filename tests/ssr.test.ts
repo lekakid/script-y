@@ -18,6 +18,11 @@ describe('extractSsrJson', () => {
     expect(extractSsrJson(stream(obj))).toEqual([obj]);
   });
 
+  it('is_blue_verified가 든 리터럴(텍스트 전용 답글 작성자)도 대상', () => {
+    const obj = { user: { __typename: 'User', verification: { is_blue_verified: true } } };
+    expect(extractSsrJson(stream(obj))).toEqual([obj]);
+  });
+
   it('키가 없는 리터럴, 깨진 리터럴, 빈 텍스트는 무시', () => {
     expect(extractSsrJson(stream({ a: 1 }))).toEqual([]);
     expect(extractSsrJson('x="\\"media_entities2\\" 깨짐"')).toEqual([]);
@@ -42,6 +47,7 @@ describe('hasSsrData', () => {
   it('미디어 키가 있으면 true, 없으면 false', () => {
     expect(hasSsrData('a "media_entities2" b')).toBe(true);
     expect(hasSsrData('x extended_entities y')).toBe(true);
+    expect(hasSsrData('x is_blue_verified y')).toBe(true);
     expect(hasSsrData('아무 것도 없음')).toBe(false);
     expect(hasSsrData('')).toBe(false);
   });

@@ -8,7 +8,7 @@
   if (E.__hooked) return;
   Object.defineProperty(E, '__hooked', { value: true, enumerable: false });
 
-  const MARKERS = ['media_entities2', 'extended_entities'];
+  const MARKERS = ['media_entities2', 'extended_entities', 'is_blue_verified'];
   const isGql = (u) => {
     try {
       return new URL(u, location.href).pathname.includes('/graphql/');

@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createSettings,
   getSettingsSections,
+  readRange,
   readSelect,
   readToggle,
+  writeRange,
   writeSelect,
   writeToggle,
   type SettingsItem,
@@ -20,6 +22,7 @@ function memStorage(init: Record<string, unknown> = {}): ScopedStorage {
 
 type Toggle = Extract<SettingsItem, { kind: 'toggle' }>;
 type Select = Extract<SettingsItem, { kind: 'select' }>;
+type Range = Extract<SettingsItem, { kind: 'range' }>;
 
 describe('toggle/select 등록', () => {
   it('섹션에 항목이 들어가고 dispose하면 사라진다', () => {
@@ -81,5 +84,32 @@ describe('select', () => {
     expect(writeSelect(item, 'zzz')).toBe('');
     expect(readSelect(item)).toBe('');
     expect(fn).toHaveBeenLastCalledWith('');
+  });
+});
+
+describe('range', () => {
+  const values = [0, 100, 1000];
+  const mk = (stored?: unknown, onChange?: (v: number) => void): Range => {
+    const h = createSettings('t4', 'T', memStorage(stored === undefined ? {} : { r: stored }));
+    h.api.range({ key: 'r', label: 'R', default: 0, values, onChange });
+    const item = getSettingsSections().find((s) => s.featureId === 't4')!.items[0] as Range;
+    h.dispose();
+    return item;
+  };
+  it('number이고 values에 있는 저장값만 인정, 아니면 default', () => {
+    expect(readRange(mk())).toBe(0);
+    expect(readRange(mk('100'))).toBe(0);
+    expect(readRange(mk(999))).toBe(0);
+    expect(readRange(mk(1000))).toBe(1000);
+  });
+  it('write: values에 없는 값은 default로 저장, onChange 호출', () => {
+    const fn = vi.fn();
+    const item = mk(undefined, fn);
+    expect(writeRange(item, 100)).toBe(100);
+    expect(readRange(item)).toBe(100);
+    expect(fn).toHaveBeenLastCalledWith(100);
+    expect(writeRange(item, 7)).toBe(0);
+    expect(readRange(item)).toBe(0);
+    expect(fn).toHaveBeenLastCalledWith(0);
   });
 });

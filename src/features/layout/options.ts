@@ -69,6 +69,4 @@ export interface LayoutState {
   hideNav: string[];
   /** 숨길 게시물 액션 버튼 id 목록 */
   hideAction: string[];
-  hideAds: boolean;
-  hideWhoToFollow: boolean;
 }

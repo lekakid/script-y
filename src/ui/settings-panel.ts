@@ -3,9 +3,11 @@ import { isFeatureEnabled, setFeatureEnabled } from '../core/registry';
 import {
   getSettingsSections,
   onSettingsChange,
+  readRange,
   readSelect,
   readText,
   readToggle,
+  writeRange,
   writeSelect,
   writeText,
   writeToggle,
@@ -17,6 +19,7 @@ import { getRoot, refreshTheme } from './root';
 type TextItem = Extract<SettingsItem, { kind: 'text' }>;
 type ToggleItem = Extract<SettingsItem, { kind: 'toggle' }>;
 type SelectItem = Extract<SettingsItem, { kind: 'select' }>;
+type RangeItem = Extract<SettingsItem, { kind: 'range' }>;
 type ActionItem = Extract<SettingsItem, { kind: 'action' }>;
 
 let current: { close(): void } | null = null;
@@ -178,6 +181,49 @@ function renderSelect(item: SelectItem): HTMLElement {
   return box;
 }
 
+function renderRange(item: RangeItem): HTMLElement {
+  const box = el('div', 'y-row y-blk');
+  const head = el('div', 'y-rhead');
+  const labelId = `y-select-${selectSeq++}`;
+  const label = el('span', 'y-label', item.label);
+  label.id = labelId;
+  const out = el('span', 'y-rval');
+  head.append(label, out);
+
+  const input = el('input', 'y-range');
+  input.type = 'range';
+  input.min = '0';
+  input.max = String(Math.max(0, item.values.length - 1));
+  input.step = '1';
+  input.setAttribute('aria-labelledby', labelId);
+
+  const show = (index: number) => {
+    const v = item.values[index];
+    if (v === undefined) return;
+    const text = item.format ? item.format(v) : String(v);
+    out.textContent = text;
+    input.setAttribute('aria-valuetext', text);
+    // webkit 트랙 채움 비율(root.ts의 .y-range 트랙이 --y-p로 칠한다)
+    const last = item.values.length - 1;
+    input.style.setProperty('--y-p', `${last > 0 ? (index / last) * 100 : 0}%`);
+  };
+  const start = Math.max(0, item.values.indexOf(readRange(item)));
+  input.value = String(start);
+  show(start);
+
+  input.addEventListener('input', () => show(Number(input.value)));
+  input.addEventListener('change', () => {
+    const saved = writeRange(item, item.values[Number(input.value)]);
+    const i = Math.max(0, item.values.indexOf(saved));
+    input.value = String(i);
+    show(i);
+  });
+
+  box.append(head, input);
+  if (item.hint) box.append(el('p', 'y-sub', item.hint));
+  return box;
+}
+
 function renderAction(item: ActionItem): HTMLElement {
   const prominent = item.prominent === true;
   const box = el('div', prominent ? 'y-cta' : 'y-row y-act');
@@ -281,7 +327,9 @@ function renderItems(body: HTMLElement, items: SettingsItem[]): void {
           ? renderToggle(item, false)
           : item.kind === 'select'
             ? renderSelect(item)
-            : renderAction(item),
+            : item.kind === 'range'
+              ? renderRange(item)
+              : renderAction(item),
     );
   }
 }

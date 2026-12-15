@@ -8,8 +8,6 @@ const base: LayoutState = {
   hideAside: [],
   hideNav: [],
   hideAction: [],
-  hideAds: false,
-  hideWhoToFollow: false,
 };
 
 describe('layoutAttrs', () => {
@@ -22,10 +20,8 @@ describe('layoutAttrs', () => {
     expect(layoutAttrs({ ...base, width: '123' })['data-y-layout-width']).toBeNull();
   });
   it('불리언 속성은 빈 문자열', () => {
-    const a = layoutAttrs({ ...base, hideRight: true, hideAds: true, hideWhoToFollow: true });
+    const a = layoutAttrs({ ...base, hideRight: true });
     expect(a['data-y-layout-hide-right']).toBe('');
-    expect(a['data-y-layout-hide-ads']).toBe('');
-    expect(a['data-y-layout-hide-wtf']).toBe('');
   });
   it('사이드바 블록은 공백 구분 id 목록(정의 순서, 모르는 id 제외, 비면 null)', () => {
     expect(layoutAttrs({ ...base, hideAside: ['related', 'wtf', 'bogus', 'search', 'trends'] })['data-y-layout-hide-aside']).toBe(
@@ -67,15 +63,8 @@ describe('buildLayoutCss', () => {
     expect(css).toContain('[data-y-layout-hide-right]:not([data-y-layout-editing]):not([data-y-layout-width]){--y-w:600px}');
     expect(css).not.toContain('justify-content:center');
   });
-  it('셀 숨김은 1px 방식(display:none 아님)', () => {
-    expect(css).toContain('height:1px !important');
-    expect(css).toContain('[id$="-promoted"]');
-  });
-
   it('숨김 규칙은 편집 중에는 꺼진다', () => {
     const ne = ':not([data-y-layout-editing])';
-    expect(css).toContain(`html[data-y-layout-hide-ads]${ne} `);
-    expect(css).toContain(`html[data-y-layout-hide-wtf]${ne} `);
     expect(css).toContain(`html[data-y-layout-hide-nav~="grok"]${ne} `);
     expect(css).toContain(`html[data-y-layout-hide-action~="like"]${ne} article [role="group"] [data-engagement-action="like"]{display:none`);
     expect(css).toContain(`html[data-y-layout-hide-right]${ne} [data-app-frame] aside{display:none`);
@@ -83,7 +72,7 @@ describe('buildLayoutCss', () => {
     expect(css).toContain('html[data-y-layout-width] [data-app-frame] main{max-width:var(--y-w)');
   });
   it('편집 중에는 숨김 대상을 빗금으로 표시하고 대상 위 커서는 pointer', () => {
-    expect(css).toContain('html[data-y-layout-editing][data-y-layout-hide-ads] ');
+    expect(css).toContain('html[data-y-layout-editing][data-y-layout-hide-right] ');
     expect(css).toContain('repeating-linear-gradient(45deg');
     expect(css).toContain('html[data-y-layout-editing][data-y-layout-hide-nav~="grok"] ');
     expect(css).toContain('cursor:pointer');

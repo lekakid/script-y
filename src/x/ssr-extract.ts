@@ -1,6 +1,6 @@
 // 스트림 script 안의 JS 문자열 리터럴 하나. 선형 시간(백트래킹 없음)으로 큰 텍스트도 안전하다.
 const STRING_LITERAL_RE = /"((?:[^"\\]|\\.)*)"/g;
-const MARKERS = ['media_entities2', 'extended_entities'];
+const MARKERS = ['media_entities2', 'extended_entities', 'is_blue_verified'];
 
 /** 텍스트에 미디어 키가 들어 있는지 빠르게 확인한다(파싱 없이 includes만). 수집할 script를 거르는 데 쓴다. */
 export function hasSsrData(text: string): boolean {

@@ -112,18 +112,18 @@ describe('startEditMode', () => {
   });
 
   it('되돌리기는 시작 때의 값으로 복원하고 변경 수를 센다', async () => {
-    const storage = mkStorage({ hideAds: true, width: '800' });
+    const storage = mkStorage({ hideRight: true, width: '800' });
     const apply = vi.fn();
     const stop = startEditMode({ storage, apply, onDone: vi.fn() });
     click(nav);
-    storage.set('hideAds', false);
+    storage.set('hideRight', false);
     storage.set('width', 'max');
     const root = document.getElementById('y-root') as HTMLElement;
     const undo = [...root.querySelectorAll('button')].find((b) => b.textContent === '되돌리기') as HTMLButtonElement;
     apply.mockClear();
     undo.click();
     expect(storage.data['nav.explore']).toBe(false);
-    expect(storage.data.hideAds).toBe(true);
+    expect(storage.data.hideRight).toBe(true);
     expect(storage.data.width).toBe('800');
     expect(apply).toHaveBeenCalled();
     stop();
