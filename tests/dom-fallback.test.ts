@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { collectFromDom, hasMediaInDom, hasUnsupportedVideo } from '../src/features/downloader/dom-fallback';
+import { collectFromDom, hasMediaInDom, hasUnsupportedVideo, visibleRatio } from '../src/features/downloader/dom-fallback';
 
 function article(html: string): HTMLElement {
   const el = document.createElement('article');
@@ -113,5 +113,15 @@ describe('scope: quote / hasMediaInDom', () => {
     expect(hasMediaInDom(article('<img src="https://pbs.twimg.com/tweet_video_thumb/g.jpg">'), 'own')).toBe(true);
     const a = article('<img src="https://pbs.twimg.com/amplify_video_thumb/1/img/a.jpg">');
     expect(hasUnsupportedVideo(a, 'own')).toBe(true);
+  });
+});
+
+describe('visibleRatio', () => {
+  const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
+  it('클립 안에 완전히 있으면 1, 반쯤 잘리면 0.5, 밖이면 0', () => {
+    expect(visibleRatio(box(0, 0, 100, 100), [box(0, 0, 200, 200)])).toBe(1);
+    expect(visibleRatio(box(50, 0, 150, 100), [box(0, 0, 100, 100)])).toBe(0.5);
+    expect(visibleRatio(box(200, 0, 300, 100), [box(0, 0, 100, 100)])).toBe(0);
+    expect(visibleRatio(box(0, 0, 0, 100), [])).toBe(0);
   });
 });

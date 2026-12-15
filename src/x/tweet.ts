@@ -1,12 +1,12 @@
 import { SEL, SEL_MEDIA_VIEWER } from './selectors';
 
 const STATUS_RE = /^\/([^/]+)\/status\/(\d+)(?:\/|$)/;
-const MEDIA_VIEWER_RE = /^\/([^/]+)\/status\/(\d+)\/(?:photo|video)\/\d+\/?$/;
+const MEDIA_VIEWER_RE = /^\/([^/]+)\/status\/(\d+)\/(?:photo|video)\/(\d+)\/?$/;
 
-/** 경로가 미디어 보기 화면(/<user>/status/<id>/photo|video/<n>)이면 그 트윗의 id·screen_name. 아니면 null. */
-export function getMediaViewerTweet(pathname: string = location.pathname): { id: string; screenName: string } | null {
+/** 경로가 미디어 보기 화면(/<user>/status/<id>/photo|video/<n>)이면 그 트윗의 id·screen_name·n(index, 1부터). 아니면 null. */
+export function getMediaViewerTweet(pathname: string = location.pathname): { id: string; screenName: string; index: number } | null {
   const m = pathname.match(MEDIA_VIEWER_RE);
-  return m ? { id: m[2], screenName: m[1] } : null;
+  return m ? { id: m[2], screenName: m[1], index: Number(m[3]) } : null;
 }
 
 /** 현재 URL이 미디어 보기 화면이면 그 트윗 ID. */

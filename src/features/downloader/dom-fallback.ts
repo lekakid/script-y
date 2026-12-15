@@ -76,3 +76,64 @@ export function hasUnsupportedVideo(article: HTMLElement, scope: MediaScope): bo
 export function hasMediaInDom(article: HTMLElement, scope: MediaScope): boolean {
   return scopedElements(article, scope, `${MEDIA_IMG_SEL},video`).length > 0;
 }
+
+export interface VisiblePhoto {
+  /** 트윗 미디어 전체 순서(/photo/N의 N, 1부터) */
+  index: number;
+  /** orig URL */
+  url: string;
+  /** 화면에 렌더된 img의 주소(작은 크기, 메뉴 섬네일용) */
+  thumb: string;
+  /** 링크 면적 중 실제로 보이는 비율(0~1) */
+  ratio: number;
+}
+
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** rect가 clips(모두 교집합) 안에서 보이는 면적 비율. rect 면적이 0이면 0. */
+export function visibleRatio(rect: Box, clips: Box[]): number {
+  const area = (rect.right - rect.left) * (rect.bottom - rect.top);
+  if (!(area > 0)) return 0;
+  let { left, top, right, bottom } = rect;
+  for (const c of clips) {
+    left = Math.max(left, c.left);
+    top = Math.max(top, c.top);
+    right = Math.min(right, c.right);
+    bottom = Math.min(bottom, c.bottom);
+  }
+  if (right <= left || bottom <= top) return 0;
+  return ((right - left) * (bottom - top)) / area;
+}
+
+/**
+ * 범위 안에서 지금 화면에 보이는 사진(가로 캐러셀 포함). 링크의 보이는 비율이 0.5 이상인 것만,
+ * index 오름차순·중복 제거. 보이는 영역은 overflow가 visible이 아닌 조상과 뷰포트로 자른다.
+ */
+export function visiblePhotos(article: HTMLElement, scope: MediaScope): VisiblePhoto[] {
+  const out = new Map<number, VisiblePhoto>();
+  const viewport: Box = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+  for (const a of scopedElements<HTMLAnchorElement>(article, scope, 'a[href*="/photo/"]')) {
+    const img = a.querySelector<HTMLImageElement>('img[src*="pbs.twimg.com/media/"]');
+    if (!img) continue;
+    const m = (a.getAttribute('href') ?? '').match(/\/photo\/(\d+)/);
+    const p = parsePhoto(img.getAttribute('src') ?? '');
+    if (!m || !p) continue;
+    const index = Number(m[1]);
+    if (out.has(index)) continue;
+    const clips: Box[] = [viewport];
+    for (let el = a.parentElement; el; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') clips.push(el.getBoundingClientRect());
+      if (el === article) break;
+    }
+    const ratio = visibleRatio(a.getBoundingClientRect(), clips);
+    if (ratio < 0.5) continue;
+    out.set(index, { index, url: `https://pbs.twimg.com/media/${p.key}?format=${p.ext}&name=orig`, thumb: img.currentSrc || img.src, ratio });
+  }
+  return [...out.values()].sort((x, y) => x.index - y.index);
+}

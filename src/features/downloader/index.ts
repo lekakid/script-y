@@ -1,11 +1,12 @@
 import { defineFeature } from '../../core/feature';
 import { addActionButton, removeActionButtons } from '../../ui/action-bar-slot';
 import { SEL_MEDIA_VIEWER } from '../../x/selectors';
-import { getActionBar, getMediaViewerTweetId, getQuotedTweet, getTweetAuthor, isInMediaViewer } from '../../x/tweet';
+import { getActionBar, getMediaViewerTweet, getMediaViewerTweetId, getQuotedTweet, getTweetAuthor, isInMediaViewer } from '../../x/tweet';
 import { toast } from '../../lib/toast';
 import { createDownloadButton, removeButtonStyle, type ButtonState, type DownloadButton } from './button';
 import { parseGraphQL } from './parser';
-import { collectFromDom, hasMediaInDom, hasUnsupportedVideo, type MediaScope } from './dom-fallback';
+import { collectFromDom, hasMediaInDom, hasUnsupportedVideo, visiblePhotos, type MediaScope, type VisiblePhoto } from './dom-fallback';
+import { copyImageToClipboard } from './clipboard';
 import { mediaStore } from './store';
 import { downloadTweet } from './queue';
 import { DEFAULT_TEMPLATE } from './filename';
@@ -241,6 +242,56 @@ export default defineFeature({
       );
     }
 
+    function copyPhoto(url: string): void {
+      copyImageToClipboard(url).then(
+        () => toast('클립보드에 복사했어요.', { type: 'success' }),
+        (err) => {
+          log.error('copy image failed', url, err);
+          toast('클립보드에 복사하지 못했어요.', { type: 'error' });
+        },
+      );
+    }
+
+    /** 우클릭: 지금 보이는 사진을 클립보드로. 사용자 동작 활성화 유지를 위해 대상 결정까지 모두 동기로 한다. */
+    function onContextMenu(e: Entry): void {
+      const article = e.scope();
+      const none = () => toast('화면에 보이는 사진이 없어요.', { type: 'info' });
+      if (e.ownOnly) {
+        const index = getMediaViewerTweet()?.index;
+        const cached = index ? mediaStore.get(e.tweetId)?.media[index - 1] : undefined;
+        if (index && cached) {
+          if (cached.type === 'photo') copyPhoto(cached.url);
+          else toast('사진만 복사할 수 있어요.', { type: 'info' });
+          return;
+        }
+        const vis = article ? visiblePhotos(article, 'own') : [];
+        const pick = vis.find((p) => p.index === index) ?? vis[0];
+        if (pick) copyPhoto(pick.url);
+        else none();
+        return;
+      }
+      if (!article) return none();
+      const cands: { label: string; url: string; thumb: string }[] = [];
+      const add = (list: VisiblePhoto[], id: string, prefix: string) => {
+        for (const p of list) {
+          const c = mediaStore.get(id)?.media[p.index - 1];
+          cands.push({ label: `${prefix} ${p.index}`, url: c?.type === 'photo' ? c.url : p.url, thumb: p.thumb });
+        }
+      };
+      add(visiblePhotos(article, 'own'), e.tweetId, '사진');
+      const q = getQuotedTweet(article);
+      if (q) add(visiblePhotos(article, 'quote'), q.id, '인용 사진');
+      if (cands.length === 0) return none();
+      if (cands.length === 1) {
+        copyPhoto(cands[0].url);
+        return;
+      }
+      openTargetMenu(
+        e.btn.el,
+        cands.map((c) => ({ label: c.label, thumb: c.thumb, onSelect: () => copyPhoto(c.url) })),
+      );
+    }
+
     const offGraphql = ctx.events.on('x:graphql', ({ json }) => {
       const ids: string[] = [];
       for (const t of parseGraphQL(json)) {
@@ -268,7 +319,7 @@ export default defineFeature({
         const body = (): HTMLElement | null =>
           document.querySelector<HTMLElement>(SEL_MEDIA_VIEWER.toolbar)?.parentElement ?? null;
         let e: Entry;
-        const btn = createDownloadButton({ state: 'idle', onClick: () => onClick(e) });
+        const btn = createDownloadButton({ state: 'idle', onClick: () => onClick(e), onContextMenu: () => onContextMenu(e) });
         e = { tweetId, region: surface, scope: body, ownOnly: true, screenName, persistent: true, btn, busy: null, observer: null, observed: null };
         const detach = register(e);
         refresh(e);
@@ -284,7 +335,7 @@ export default defineFeature({
         order: 100,
         render: () => {
           let e: Entry;
-          const btn = createDownloadButton({ state: 'idle', onClick: () => onClick(e) });
+          const btn = createDownloadButton({ state: 'idle', onClick: () => onClick(e), onContextMenu: () => onContextMenu(e) });
           const region = () => (article.isConnected ? article : null);
           e = { tweetId, region, scope: region, ownOnly: false, screenName: null, persistent: false, btn, busy: null, observer: null, observed: null };
           const ref = getActionBar(article)?.querySelector<HTMLElement>('button[data-engagement-action="share"]');

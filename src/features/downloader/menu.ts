@@ -4,6 +4,8 @@ export interface TargetMenuItem {
   label: string;
   /** 이번 페이지에서 이미 받음(체크 표시) */
   done?: boolean;
+  /** 왼쪽에 띄울 섬네일 이미지 URL(48px 정사각, cover) */
+  thumb?: string;
   onSelect: () => void;
 }
 
@@ -12,6 +14,8 @@ const CSS = `
 .y-tm-item{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border:0;border-radius:8px;background:transparent;font-size:14px;text-align:left;cursor:pointer;white-space:nowrap}
 .y-tm-item:hover,.y-tm-item:focus-visible{background:var(--field);outline:none}
 .y-tm-check{width:14px;flex:0 0 14px;color:var(--accent);font-weight:700}
+.y-tm-item.y-tm-has-thumb{padding:6px 12px 6px 6px;gap:12px}
+.y-tm-thumb{display:block;width:48px;height:48px;flex:0 0 48px;border-radius:6px;object-fit:cover;background:var(--field)}
 `;
 
 let menuEl: HTMLElement | null = null;
@@ -52,12 +56,25 @@ export function openTargetMenu(anchor: HTMLElement, items: TargetMenuItem[]): vo
     b.type = 'button';
     b.className = 'y-tm-item';
     b.setAttribute('role', 'menuitem');
-    const check = document.createElement('span');
-    check.className = 'y-tm-check';
-    check.textContent = it.done ? '✓' : '';
     const label = document.createElement('span');
     label.textContent = it.label;
-    b.append(check, label);
+    if (it.thumb) {
+      b.classList.add('y-tm-has-thumb');
+      const img = document.createElement('img');
+      img.className = 'y-tm-thumb';
+      img.src = it.thumb;
+      img.alt = '';
+      img.decoding = 'async';
+      b.append(img);
+    }
+    // 받음 표시는 done을 넘긴 메뉴(받기 대상 선택)에만 둔다
+    if (it.done !== undefined) {
+      const check = document.createElement('span');
+      check.className = 'y-tm-check';
+      check.textContent = it.done ? '✓' : '';
+      b.append(check);
+    }
+    b.append(label);
     b.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();

@@ -20,10 +20,10 @@ const ICONS: Record<ButtonState, string> = {
 };
 
 const TITLES: Record<ButtonState, string> = {
-  idle: '미디어 다운로드',
+  idle: '미디어 다운로드 (우클릭: 사진 복사)',
   disabled: '받을 미디어 없음',
   loading: '다운로드 중…',
-  done: '다운로드 완료 (다시 받으려면 클릭)',
+  done: '다운로드 완료 (다시 받으려면 클릭, 우클릭: 사진 복사)',
   error: '다운로드 실패 (다시 시도하려면 클릭)',
 };
 
@@ -54,7 +54,7 @@ function ensureStyle(): void {
 `);
 }
 
-export function createDownloadButton(opts: { state: ButtonState; onClick: () => void }): DownloadButton {
+export function createDownloadButton(opts: { state: ButtonState; onClick: () => void; onContextMenu?: () => void }): DownloadButton {
   ensureStyle();
   const el = document.createElement('button');
   el.type = 'button';
@@ -64,6 +64,12 @@ export function createDownloadButton(opts: { state: ButtonState; onClick: () => 
     e.stopPropagation();
     if (el.dataset.state === 'loading' || el.dataset.state === 'disabled') return;
     opts.onClick();
+  });
+  el.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (el.dataset.state === 'loading' || el.dataset.state === 'disabled') return;
+    opts.onContextMenu?.();
   });
 
   let iconHost: HTMLElement = el;

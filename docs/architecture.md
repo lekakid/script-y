@@ -150,7 +150,7 @@ export function getTweetId(article: HTMLElement): string | null;      // time을
 export function getTweetAuthor(article: HTMLElement): string | null;  // screen_name (@ 없이)
 export function getQuotedTweet(article: HTMLElement): { id: string; screenName: string } | null; // 첫 인용 프레임(data-href, 없으면 프레임 안 status 링크). 없으면 null
 export function getActionBar(article: HTMLElement): HTMLElement | null; // [role="group"]
-export function getMediaViewerTweet(pathname?: string): { id: string; screenName: string } | null; // /<user>/status/<id>/(photo|video)/<n> 이면 id·screen_name(기본 location.pathname)
+export function getMediaViewerTweet(pathname?: string): { id: string; screenName: string; index: number } | null; // /<user>/status/<id>/(photo|video)/<n> 이면 id·screen_name·index(=n, 1부터)(기본 location.pathname)
 export function getMediaViewerTweetId(): string | null; // 현재 URL 기준 getMediaViewerTweet(...).id
 export function isInMediaViewer(el: Element): boolean; // 미디어 보기 모달 안인지
 ```
@@ -234,11 +234,18 @@ export function downloadTweet(t: TweetMedia, template: string, opts?: DownloadOp
 //   hasUnsupportedVideo(article, scope): boolean — GIF 아닌 video 또는 ext_tw_video_thumb/amplify_video_thumb 썸네일이 있으면 true
 //   hasMediaInDom(article, scope): boolean — media·tweet_video_thumb·동영상 썸네일 img 또는 video가 있으면 true(프로필 사진 제외).
 //     인용 프레임 안 동영상은 video 없이 썸네일 img만 렌더되므로 썸네일도 미디어로 친다
+//   visibleRatio(rect, clips): number — rect가 clips 교집합 안에서 보이는 면적 비율(면적 0이면 0)
+//   visiblePhotos(article, scope): VisiblePhoto[] — { index(/photo/N), url(orig), thumb(렌더된 img 주소), ratio }. 범위 안 `a[href*="/photo/"]` 중 media img가 있는 것만.
+//     ratio = 링크 rect ∩ (overflow가 visible이 아닌 조상 rect들 ∩ 뷰포트) 면적 / 링크 면적. 0.5 이상만, index 오름차순·중복 제거. 가로 캐러셀에서 지금 보이는 사진을 고르는 용도
+// clipboard.ts — copyImageToClipboard(url): Promise<void>. fetchBlob → createImageBitmap → canvas → PNG(Chrome은 image/png만 받음) → navigator.clipboard.write.
+//   사용자 동작 활성화 유지를 위해 첫 await 전에 ClipboardItem({'image/png': Promise})로 write를 호출한다(호출자도 그 전에 await 금지)
 // menu.ts — 앵커 근처 팝오버(getRoot()의 shadow 안, 자체 <style>). 한 번에 하나, 같은 앵커 재호출은 토글(닫기)
-//   openTargetMenu(anchor, items: { label; done?; onSelect }[]): void / closeTargetMenu(): void
+//   openTargetMenu(anchor, items: { label; done?; thumb?; onSelect }[]): void / closeTargetMenu(): void
+//   thumb: 왼쪽 48px 정사각(cover) 섬네일. done을 넘긴 메뉴에만 받음 표시 칸(✓)을 둔다
 //   바깥 pointerdown·Esc·스크롤·resize로 닫힘, 열릴 때 첫 항목 포커스
 // button.ts — 액션 바 버튼 렌더, 상태: idle / loading / done / error / disabled
-//   disabled: 흐리게, aria-disabled, 툴팁·aria-label "받을 미디어 없음", 클릭 무시. createDownloadButton({ state, onClick })
+//   disabled: 흐리게, aria-disabled, 툴팁·aria-label "받을 미디어 없음", 클릭 무시. createDownloadButton({ state, onClick, onContextMenu? })
+//   onContextMenu: 우클릭(contextmenu)에서 항상 preventDefault·stopPropagation, loading·disabled면 무시. 툴팁에 "우클릭: 사진 복사" 안내
 //   adopt(ref): 액션 바 버튼 클래스·span 구조를 빌림 / adoptPlain(ref): 모달 툴바용, 클래스만 빌리고 아이콘은 버튼에 직접 1em으로
 // media-viewer.ts — startMediaViewer(events, host): () => void. 미디어 보기 URL(x:route + 시작 시 현재 URL)일 때만 body MutationObserver(rAF 묶음)를 켜서
 //   모달 오른쪽 위 툴바(SEL_MEDIA_VIEWER.toolbar)의 » 버튼 앞에 다운로드 버튼을 넣는다(툴바는 인라인 flex+gap 8px, 정리 시 복원). 같은 트윗 안 이동은 버튼 유지,
@@ -252,6 +259,8 @@ export function downloadTweet(t: TweetMedia, template: string, opts?: DownloadOp
 //   Entry는 region()(연결 여부·감시 대상)·scope()(미디어 탐색 범위)·ownOnly·screenName·persistent를 가진다. 액션 바 버튼은 article, 모달 버튼은 왼쪽 미디어 칸(툴바의 부모)이 범위이고(오른쪽 칸 본문 article엔 미디어가 없고 모달 전체는 답글 미디어가 섞임)
 //   ownOnly라 인용 선택 메뉴 없이 URL의 status 트윗만 받는다. 같은 tweetId의 entries를 공유해 두 버튼의 상태가 일치한다.
 //   x:tweet에서 미디어 보기 모달 안 article이 현재 URL의 미디어 보기 id와 같으면 액션 바 버튼을 붙이지 않는다(답글은 그대로)
+//   우클릭 = 사진 클립보드 복사(상태·done·inflight 불변). 모달 버튼: 현재 URL의 getMediaViewerTweet().index 사진(캐시 media[index-1]이 photo가 아니면 '사진만 복사할 수 있어요.', 캐시 없으면 visiblePhotos의 같은 index→첫 번째).
+//     액션 바 버튼: visiblePhotos(own + 인용) 후보 — 0개 안내 토스트, 1개 바로 복사, 2개 이상은 openTargetMenu('사진 N'/'인용 사진 N', 섬네일 포함). 성공/실패는 토스트
 //   done Set은 "실제로 받은 대상 트윗 ID"(본 또는 인용)만 메모리에 둔다(저장 안 함, 새로고침하면 비워짐).
 //   사용 가능한 대상이 모두 done이면 버튼 done. x:graphql로 캐시가 갱신되면 해당 트윗(본·인용 색인)의 버튼만 갱신. loading·error는 갱신이 덮지 않음
 ```
