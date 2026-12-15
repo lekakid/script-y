@@ -34,6 +34,14 @@ button{font:inherit;color:inherit}
 .y-hinfo p{margin:2px 0 0;font-size:13px;color:var(--sub)}
 .y-body{flex:1;overflow:auto;padding:6px 22px 22px}
 .y-empty{margin:28px 0;text-align:center;font-size:14px;color:var(--sub)}
+.y-catbox{display:flex;justify-content:center;margin-top:36px;color:var(--fg)}
+.y-catbox+.y-empty{margin-top:12px}
+.y-cat{width:140px;height:auto;overflow:visible}
+.y-cat-tail{transform-origin:112px 112px;animation:y-cat-tail 2.4s ease-in-out infinite}
+.y-cat-eye{transform-box:fill-box;transform-origin:center;animation:y-cat-blink 4s infinite}
+@keyframes y-cat-tail{0%,100%{transform:rotate(0)}50%{transform:rotate(-14deg)}}
+@keyframes y-cat-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@media (prefers-reduced-motion:reduce){.y-cat-tail,.y-cat-eye{animation:none}}
 .y-gh{margin:18px 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--sub)}
 .y-grp{margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .y-gh+.y-grp{margin-top:0}

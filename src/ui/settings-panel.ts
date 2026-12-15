@@ -339,6 +339,21 @@ export function closeSettingsPanel(): void {
   current?.close();
 }
 
+/** 설정할 항목이 없는 기능 화면을 채우는 고양이 */
+const CAT_SVG = `<svg class="y-cat" viewBox="0 0 160 140" aria-hidden="true">
+<path class="y-cat-tail" d="M112 112c22 2 34-12 30-30-2-9-10-12-14-6" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/>
+<ellipse cx="80" cy="110" rx="36" ry="25" fill="currentColor"/>
+<g stroke-linejoin="round"><polygon points="46,56 49,24 72,40" fill="currentColor" stroke="currentColor" stroke-width="7"/><polygon points="114,56 111,24 88,40" fill="currentColor" stroke="currentColor" stroke-width="7"/>
+<polygon points="53,48 54,32 66,41" fill="#f7a8b8" stroke="#f7a8b8" stroke-width="3"/><polygon points="107,48 106,32 94,41" fill="#f7a8b8" stroke="#f7a8b8" stroke-width="3"/></g>
+<ellipse cx="80" cy="70" rx="42" ry="35" fill="currentColor"/>
+<g class="y-cat-eye"><circle cx="62" cy="68" r="8.8" fill="#fff"/><circle cx="63.6" cy="69.6" r="5.6" fill="#0f1419"/><circle cx="66" cy="66.4" r="2.1" fill="#fff"/></g>
+<g class="y-cat-eye"><circle cx="98" cy="68" r="8.8" fill="#fff"/><circle cx="96.4" cy="69.6" r="5.6" fill="#0f1419"/><circle cx="102" cy="66.4" r="2.1" fill="#fff"/></g>
+<ellipse cx="50" cy="83" rx="6" ry="3.4" fill="#f7a8b8" opacity=".75"/><ellipse cx="110" cy="83" rx="6" ry="3.4" fill="#f7a8b8" opacity=".75"/>
+<path d="M77 78h6l-3 3.5Z" fill="#f7a8b8"/>
+<path d="M80 81.5q-3 5-7 3M80 81.5q3 5 7 3" fill="none" stroke="var(--bg)" stroke-width="1.8" stroke-linecap="round"/>
+<ellipse cx="66" cy="132" rx="10" ry="6" fill="currentColor"/><ellipse cx="94" cy="132" rx="10" ry="6" fill="currentColor"/>
+</svg>`;
+
 /** 맨 위에 고정하고 아래에 구분선을 두는 기능. 나머지는 이름 가나다순. */
 const PINNED_FEATURE_ID = 'layout';
 
@@ -431,7 +446,13 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
     if (!f) empty('등록된 기능이 없습니다.');
     else if (!isFeatureEnabled(f)) empty('이 기능은 꺼져 있습니다. 켜고 새로고침하면 설정이 나타납니다.');
     else if (items.length === 0) {
-      empty(touched.has(f.id) ? '새로고침하면 설정이 나타납니다.' : '설정할 항목이 없습니다.');
+      if (touched.has(f.id)) empty('새로고침하면 설정이 나타납니다.');
+      else {
+        const cat = el('div', 'y-catbox');
+        cat.innerHTML = CAT_SVG;
+        body.append(cat);
+        empty('설정할 항목이 없어요. 대신 고양이를 보고 가세요.');
+      }
     } else renderItems(body, items);
     body.scrollTop = top;
   };
