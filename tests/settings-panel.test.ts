@@ -10,6 +10,9 @@ vi.mock('../src/core/registry', () => ({
   setFeatureEnabled: (id: string, v: boolean) => void enabled.set(id, v),
 }));
 vi.mock('../src/lib/toast', () => ({ toast: vi.fn() }));
+vi.mock('../src/lib/script-info', () => ({
+  getScriptInfo: () => ({ name: 'Y', version: '0.0.1', handler: 'Tampermonkey', handlerVersion: '5.0' }),
+}));
 
 const { openSettingsPanel, closeSettingsPanel } = await import('../src/ui/settings-panel');
 

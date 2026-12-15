@@ -13,6 +13,7 @@ import {
   writeToggle,
   type SettingsItem,
 } from '../core/settings';
+import { getScriptInfo } from '../lib/script-info';
 import { toast } from '../lib/toast';
 import { getRoot, refreshTheme } from './root';
 
@@ -357,6 +358,10 @@ const CAT_SVG = `<svg class="y-cat" viewBox="0 0 160 140" aria-hidden="true">
 /** 맨 위에 고정하고 아래에 구분선을 두는 기능. 나머지는 이름 가나다순. */
 const PINNED_FEATURE_ID = 'layout';
 
+/** Feature가 아닌 '스크립트 정보' 탭의 내부 id(기능 id와 겹치지 않게 한다). openSettingsPanel의 featureId는 'about'. */
+const ABOUT_TAB = '__about';
+const UNKNOWN = '알 수 없음';
+
 export function openSettingsPanel(allFeatures: Feature[], featureId?: string): void {
   const root = getRoot();
   if (!root) return;
@@ -369,7 +374,10 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
     ...allFeatures.filter((f) => f.id !== PINNED_FEATURE_ID).sort((a, b) => a.name.localeCompare(b.name, 'ko')),
   ];
 
-  let active: Feature | undefined = features.find((f) => f.id === featureId) ?? features[0];
+  // 활성 탭: 기능 id 또는 ABOUT_TAB. 기능이 하나도 없으면 정보 탭이 기본이다.
+  let activeId: string =
+    featureId === 'about' ? ABOUT_TAB : (features.find((f) => f.id === featureId) ?? features[0])?.id ?? ABOUT_TAB;
+  const activeFeature = (): Feature | undefined => features.find((f) => f.id === activeId);
   const touched = new Set<string>();
 
   const overlay = el('div', 'y-overlay');
@@ -383,23 +391,36 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
   const tablist = el('div', 'y-tabs');
   tablist.setAttribute('role', 'tablist');
   tablist.setAttribute('aria-orientation', 'vertical');
-  const tabs = new Map<string, { btn: HTMLButtonElement; dot: HTMLElement }>();
-  for (const f of features) {
+  const tabs = new Map<string, { btn: HTMLButtonElement; dot: HTMLElement | null }>();
+  const makeSep = () => {
+    const sep = el('div', 'y-tabsep');
+    sep.setAttribute('role', 'separator');
+    return sep;
+  };
+  const makeTab = (id: string, name: string, withDot: boolean) => {
     const btn = el('button', 'y-tab');
     btn.type = 'button';
     btn.setAttribute('role', 'tab');
-    const dot = el('span', 'y-dot');
-    btn.append(el('span', undefined, f.name), dot);
-    btn.addEventListener('click', () => select(f));
-    tabs.set(f.id, { btn, dot });
-    tablist.append(btn);
-    if (f.id === PINNED_FEATURE_ID && features.length > pinned.length) {
-      const sep = el('div', 'y-tabsep');
-      sep.setAttribute('role', 'separator');
-      tablist.append(sep);
-    }
+    const dot = withDot ? el('span', 'y-dot') : null;
+    btn.append(el('span', undefined, name));
+    if (dot) btn.append(dot);
+    btn.addEventListener('click', () => select(id));
+    tabs.set(id, { btn, dot });
+    return btn;
+  };
+  // 위: 고정(레이아웃) / 가운데: 스크롤(나머지 기능) / 아래: 고정(스크립트 정보)
+  const scrollArea = el('div', 'y-tabscroll');
+  for (const f of features) {
+    const btn = makeTab(f.id, f.name, true);
+    if (f.id === PINNED_FEATURE_ID) {
+      tablist.append(btn);
+      if (features.length > pinned.length) tablist.append(makeSep());
+    } else scrollArea.append(btn);
   }
-  nav.append(el('h2', 'y-title', 'Y 설정'), tablist, el('div', 'y-foot', '변경은 즉시 저장됩니다'));
+  tablist.append(scrollArea, makeSep(), makeTab(ABOUT_TAB, '스크립트 정보', false));
+  // 방향키 순환 순서: 레이아웃 → 나머지 기능 → 스크립트 정보
+  const tabOrder = [...features.map((f) => f.id), ABOUT_TAB];
+  nav.append(el('h2', 'y-title', 'Y 설정'), tablist);
 
   // 오른쪽
   const main = el('div', 'y-main');
@@ -420,16 +441,37 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
   overlay.append(panel);
 
   const paintTabs = () => {
-    for (const f of features) {
-      const t = tabs.get(f.id)!;
-      const sel = f === active;
+    for (const [id, t] of tabs) {
+      const sel = id === activeId;
       t.btn.classList.toggle('y-on', sel);
       t.btn.setAttribute('aria-selected', String(sel));
       t.btn.tabIndex = sel ? 0 : -1;
-      const on = isFeatureEnabled(f);
-      t.dot.classList.toggle('y-off', !on);
-      t.dot.title = on ? '켜짐' : '꺼짐';
+      const f = features.find((x) => x.id === id);
+      if (f && t.dot) {
+        const on = isFeatureEnabled(f);
+        t.dot.classList.toggle('y-off', !on);
+        t.dot.title = on ? '켜짐' : '꺼짐';
+      }
     }
+  };
+
+  const renderAbout = () => {
+    const info = getScriptInfo();
+    const enabled = features.filter((f) => isFeatureEnabled(f)).length;
+    const box = el('div', 'y-grp');
+    const row = (label: string, value: string) => {
+      const r = el('div', 'y-row');
+      r.append(el('div', 'y-t', label), el('span', 'y-val', value));
+      box.append(r);
+    };
+    row('이름', info.name ?? UNKNOWN);
+    row('버전', info.version ?? UNKNOWN);
+    row(
+      '스크립트 관리자',
+      info.handler ? (info.handlerVersion ? `${info.handler} ${info.handlerVersion}` : info.handler) : UNKNOWN,
+    );
+    row('기능', `켜짐 ${enabled} / 전체 ${features.length}`);
+    body.append(box);
   };
 
   const renderBody = (force: boolean) => {
@@ -440,10 +482,11 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
     }
     const top = body.scrollTop;
     body.replaceChildren();
-    const f = active;
+    const f = activeFeature();
     const items = f ? (getSettingsSections().find((s) => s.featureId === f.id)?.items ?? []) : [];
     const empty = (msg: string) => body.append(el('p', 'y-empty', msg));
-    if (!f) empty('등록된 기능이 없습니다.');
+    if (activeId === ABOUT_TAB) renderAbout();
+    else if (!f) empty('등록된 기능이 없습니다.');
     else if (!isFeatureEnabled(f)) empty('이 기능은 꺼져 있습니다. 켜고 새로고침하면 설정이 나타납니다.');
     else if (items.length === 0) {
       if (touched.has(f.id)) empty('새로고침하면 설정이 나타납니다.');
@@ -459,8 +502,14 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
 
   const renderHead = () => {
     head.replaceChildren();
-    if (!active) return;
-    const f = active;
+    if (activeId === ABOUT_TAB) {
+      const about = el('div', 'y-hinfo');
+      about.append(el('h3', undefined, '스크립트 정보'), el('p', undefined, '설치된 스크립트와 실행 환경 정보입니다.'));
+      head.append(about);
+      return;
+    }
+    const f = activeFeature();
+    if (!f) return;
     const info = el('div', 'y-hinfo');
     info.append(el('h3', undefined, f.name));
     if (f.description) info.append(el('p', undefined, f.description));
@@ -476,22 +525,24 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
     );
   };
 
-  function select(f: Feature, focus = false): void {
-    active = f;
+  function select(id: string, focus = false): void {
+    activeId = id;
     paintTabs();
     renderHead();
     renderBody(true);
     body.scrollTop = 0;
-    if (focus) tabs.get(f.id)?.btn.focus();
+    const btn = tabs.get(id)?.btn;
+    if (focus) btn?.focus();
+    btn?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   tablist.addEventListener('keydown', (e) => {
     const delta =
       e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
-    if (!delta || features.length === 0) return;
+    if (!delta) return;
     e.preventDefault();
-    const i = active ? features.indexOf(active) : 0;
-    select(features[(i + delta + features.length) % features.length], true);
+    const i = Math.max(0, tabOrder.indexOf(activeId));
+    select(tabOrder[(i + delta + tabOrder.length) % tabOrder.length], true);
   });
 
   paintTabs();
@@ -529,7 +580,9 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
   });
   document.addEventListener('keydown', onKey, true);
   root.append(overlay);
-  (active ? tabs.get(active.id)!.btn : closeBtn).focus();
+  const first = tabs.get(activeId)?.btn;
+  (first ?? closeBtn).focus();
+  first?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 if (import.meta.hot) import.meta.hot.dispose(closeSettingsPanel);

@@ -15,7 +15,7 @@ src/
 │  └─ share-copy/     # 공유 버튼 우클릭으로 게시물 링크 복사
 ├─ core/              # 기능 시스템: feature, registry, events, settings
 ├─ x/                 # X 사이트 지식: 후킹, 옵저버, 라우터, 셀렉터, 트윗 DOM
-├─ lib/               # 사이트 무관 유틸: storage, menu, style, toast, log
+├─ lib/               # 사이트 무관 유틸: storage, menu, style, toast, log, script-info
 └─ ui/                # 공용 UI: action-bar-slot, launcher, settings-panel
 ```
 
@@ -121,6 +121,10 @@ export function createMenu(scope: string): MenuApi;
 // style.ts
 export function addStyle(css: string): HTMLStyleElement;   // GM_addStyle, 만든 <style>을 돌려줌(핫 교체 시 제거용)
 
+// script-info.ts — GM_info를 감싼다. 없거나 읽지 못한 값은 undefined(설정 패널 '스크립트 정보' 탭이 사용)
+export interface ScriptInfo { name?: string; version?: string; handler?: string; handlerVersion?: string; }
+export function getScriptInfo(): ScriptInfo;
+
 // toast.ts — 화면 하단 토스트, 자체 스타일 포함
 export function toast(message: string, opts?: { type?: 'info' | 'success' | 'error'; duration?: number }): void;
 ```
@@ -175,9 +179,9 @@ export function removeActionButtons(id: string): void; // 해당 id 버튼을 �
 export function mountLauncher(features: Feature[], onOpen: (features: Feature[]) => void): void; // 버튼이 settings-panel을 직접 import하지 않는다(HMR 경계 분리)
 export function unmountLauncher(): void;     // 버튼 제거, 재마운트 가능 상태로
 
-// settings-panel.ts — 탭형 대화상자: 왼쪽 기능 탭(켜짐 표시), 오른쪽 머리에 이름·description·기능 켜기 스위치(setFeatureEnabled),
+// settings-panel.ts — 탭형 대화상자: 왼쪽 탭(위 레이아웃 고정 · 가운데 `.y-tabscroll`만 스크롤하는 나머지 기능 탭(켜짐 표시) · 아래 '스크립트 정보' 탭 고정; 좁은 화면은 가로 탭, 방향키 순서는 레이아웃→기능→정보). '스크립트 정보'는 Feature가 아닌 패널 자체 탭(켜짐 점·켜기 스위치 없음, 이름·버전·스크립트 관리자·기능 켜짐 수를 getScriptInfo/isFeatureEnabled로 표시, 모르는 값은 '알 수 없음'). 기능 탭의 오른쪽 머리에 이름·description·기능 켜기 스위치(setFeatureEnabled),
 //   본문에 그 기능의 섹션(getSettingsSections). range 항목은 블록 배치(윗줄 라벨 + 오른쪽 현재 값, 아래 `<input type=range>`가 values 인덱스를 오감, aria-valuetext=표시 문자열; `input`은 표시만, `change`에서 writeRange 저장). 아래 막대에 "새로고침 후 반영" 안내 + 새로고침 버튼. 꺼진 기능 탭은 빈 상태 안내
-export function openSettingsPanel(features: Feature[], featureId?: string): void; // featureId: 처음 열 탭(없으면 첫 기능)
+export function openSettingsPanel(features: Feature[], featureId?: string): void; // featureId: 처음 열 탭(없으면 첫 기능, 'about'이면 스크립트 정보)
 export function closeSettingsPanel(): void;  // 열린 패널 닫기
 
 // root.ts — Shadow DOM 호스트. unmountRoot()로 호스트·테마 감시 제거
