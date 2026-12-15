@@ -153,7 +153,7 @@ export function getActionBar(article: HTMLElement): HTMLElement | null; // [role
 
 ### `src/ui/*`
 ```ts
-// action-bar-slot.ts — 같은 article에 같은 id 버튼은 한 번만. order 오름차순으로 액션 바 끝쪽에 배치
+// action-bar-slot.ts — 같은 article에 같은 id 버튼은 한 번만. order 오름차순으로 액션 바 끝쪽에 배치. 첫 슬롯 앞에 세로 구분선(CSS ::before)으로 X 기본 액션과 나눔
 export function addActionButton(article: HTMLElement, opts: { id: string; order: number; render: () => HTMLElement }): HTMLElement | null;
 export function removeActionButtons(id: string): void; // 해당 id 버튼을 모든 article에서 제거(기능 정리 시 호출. 핫 교체 후 중복 방지)
 

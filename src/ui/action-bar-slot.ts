@@ -1,3 +1,4 @@
+import { addStyle } from '../lib/style';
 import { getActionBar } from '../x/tweet';
 
 const ATTR_ID = 'data-y-slot';
@@ -18,6 +19,15 @@ interface ArticleSlots {
 const registry = new WeakMap<HTMLElement, ArticleSlots>();
 /** removeActionButtons가 순회할 수 있게 슬롯이 있는 article을 따로 추적(약한 참조 아님: 슬롯이 비면 제거) */
 const tracked = new Set<HTMLElement>();
+
+let styleEl: HTMLStyleElement | null = null;
+/** 우리 슬롯 묶음의 첫 슬롯 앞에 세로 구분선을 그려 X 기본 액션과 나눈다. 글자색 기반이라 테마를 따라간다. */
+function ensureStyle(): void {
+  if (styleEl?.isConnected) return;
+  styleEl = addStyle(`
+:not([${ATTR_ID}]) + [${ATTR_ID}]::before{content:"";align-self:center;width:1px;height:20px;margin:0;background:currentColor;opacity:.2;pointer-events:none}
+`);
+}
 
 function place(bar: HTMLElement, slot: Slot): void {
   const next = Array.from(bar.querySelectorAll<HTMLElement>(`:scope > [${ATTR_ORDER}]`)).find(
@@ -70,6 +80,7 @@ export function addActionButton(
 ): HTMLElement | null {
   const bar = getActionBar(article);
   if (!bar) return null;
+  ensureStyle();
   let entry = registry.get(article);
   if (entry?.slots.has(opts.id)) return null;
 
@@ -109,5 +120,9 @@ export function removeActionButtons(id: string): void {
       registry.delete(article);
       tracked.delete(article);
     }
+  }
+  if (tracked.size === 0) {
+    styleEl?.remove();
+    styleEl = null;
   }
 }
