@@ -9,7 +9,7 @@ import { collectFromDom, hasMediaInDom, hasUnsupportedVideo, type MediaScope } f
 import { mediaStore } from './store';
 import { downloadTweet } from './queue';
 import { DEFAULT_TEMPLATE } from './filename';
-import { getTemplate, getZipOptions, previewFilename } from './settings';
+import { getGifConvert, getTemplate, getZipOptions, previewFilename } from './settings';
 import { closeTargetMenu, openTargetMenu } from './menu';
 import { startMediaViewer } from './media-viewer';
 
@@ -55,6 +55,14 @@ export default defineFeature({
     // 본 트윗 ID → 버튼들, 인용 트윗 ID → 그 인용을 가진 본 트윗 ID들
     const entries = new Map<string, Set<Entry>>();
     const quoteIndex = new Map<string, Set<string>>();
+    // 진행 중인 다운로드 수. 받기·GIF 변환·zip 묶기는 페이지 안에서 돌아서 새로고침·탭 닫기·외부 이동이면 끊긴다
+    let inflight = 0;
+    const onBeforeUnload = (ev: BeforeUnloadEvent) => {
+      if (inflight === 0) return;
+      ev.preventDefault();
+      ev.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
 
     function targetsOf(e: Entry): Target[] {
       const article = e.scope();
@@ -171,10 +179,12 @@ export default defineFeature({
         return;
       }
       setBusy(ownerId, 'loading', { done: 0, total: t.media.length });
+      inflight++;
       try {
         const zipOpts = getZipOptions(storage);
         const res = await downloadTweet(t, getTemplate(storage), {
           ...zipOpts,
+          gifConvert: getGifConvert(storage),
           onProgress: (d, total) => setBusy(ownerId, 'loading', { done: d, total }),
         });
         done.add(target.id);
@@ -184,11 +194,14 @@ export default defineFeature({
         const zipped = zipOpts.zip && t.media.length >= 2;
         toast(zipped ? `zip으로 다운로드 완료 (${res.saved}개)` : `다운로드 완료 (${t.media.length}개)`, { type: 'success' });
         if (res.failed > 0) toast(`${res.failed}개는 받지 못했어요.`, { type: 'error' });
+        if (res.gifFallback > 0) toast(`GIF ${res.gifFallback}개는 변환하지 못해 mp4로 저장했어요.`, { type: 'info' });
         if (partial) toast('동영상은 받지 못했어요. 페이지를 새로고침하면 받을 수 있어요.', { type: 'info' });
       } catch (e) {
         log.error('download failed', target.id, e);
         setBusy(ownerId, 'error');
         toast('다운로드에 실패했어요.', { type: 'error' });
+      } finally {
+        inflight--;
       }
     }
 
@@ -290,6 +303,7 @@ export default defineFeature({
       hint: '토큰: {user} {id} {index} {date} {ext}',
       preview: previewFilename,
     });
+    ctx.settings.toggle({ key: 'gifConvert', label: 'GIF는 .gif로 변환해 받기', default: true });
     ctx.settings.toggle({ key: 'zip', label: '2개 이상이면 zip으로 묶어 받기', default: true });
     ctx.settings.select({
       key: 'zipPartial',
@@ -302,6 +316,7 @@ export default defineFeature({
     });
 
     return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
       offGraphql();
       offTweet();
       stopViewer();

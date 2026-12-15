@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TEMPLATE } from '../src/features/downloader/filename';
-import { getTemplate, previewFilename } from '../src/features/downloader/settings';
+import { getGifConvert, getTemplate, previewFilename } from '../src/features/downloader/settings';
 import type { ScopedStorage } from '../src/lib/storage';
 
 describe('previewFilename', () => {
@@ -23,5 +23,14 @@ describe('getTemplate', () => {
   });
   it('값이 있으면 그대로', () => {
     expect(getTemplate(mk('{id}.{ext}'))).toBe('{id}.{ext}');
+  });
+});
+
+describe('getGifConvert', () => {
+  const mk = (v: unknown) => ({ get: (_k: string, d: unknown) => v ?? d }) as unknown as ScopedStorage;
+  it('기본값 true, 잘못된 값도 true', () => {
+    expect(getGifConvert(mk(undefined))).toBe(true);
+    expect(getGifConvert(mk('x'))).toBe(true);
+    expect(getGifConvert(mk(false))).toBe(false);
   });
 });

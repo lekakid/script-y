@@ -2,11 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fetchBlob = vi.fn();
 const saveBlob = vi.fn();
-const downloadFile = vi.fn();
 vi.mock('../src/features/downloader/downloader', () => ({
   fetchBlob: (u: string) => fetchBlob(u),
   saveBlob: (b: Blob, n: string) => saveBlob(b, n),
-  downloadFile: (u: string, n: string) => downloadFile(u, n),
 }));
 
 import { downloadTweet } from '../src/features/downloader/queue';
@@ -39,7 +37,6 @@ async function entryNames(blob: Blob): Promise<string[]> {
 beforeEach(() => {
   fetchBlob.mockReset().mockImplementation(async (u: string) => new Blob([u]));
   saveBlob.mockReset();
-  downloadFile.mockReset().mockResolvedValue(undefined);
 });
 
 describe('formatZipName', () => {
@@ -62,28 +59,27 @@ describe('downloadTweet', () => {
   it('2개 이상 + zip → zip 1회 저장', async () => {
     const progress = vi.fn();
     const res = await downloadTweet(mk(3), '{user}_{id}_{index}.{ext}', { zip: true, onProgress: progress });
-    expect(res).toEqual({ saved: 3, failed: 0 });
+    expect(res).toEqual({ saved: 3, failed: 0, gifFallback: 0 });
     expect(saveBlob).toHaveBeenCalledTimes(1);
     expect(saveBlob.mock.calls[0][1]).toBe('alice_123.zip');
-    expect(downloadFile).not.toHaveBeenCalled();
     expect(progress).toHaveBeenLastCalledWith(3, 3);
     expect(await entryNames(saveBlob.mock.calls[0][0])).toEqual(['alice_123_1.jpg', 'alice_123_2.jpg', 'alice_123_3.jpg']);
   });
 
   it('1개면 개별 저장', async () => {
     await downloadTweet(mk(1), '{id}.{ext}', { zip: true });
-    expect(downloadFile).toHaveBeenCalledTimes(1);
-    expect(saveBlob).not.toHaveBeenCalled();
+    expect(saveBlob).toHaveBeenCalledTimes(1);
+    expect(saveBlob.mock.calls[0][1]).toBe('123.jpg');
   });
 
   it('zip 꺼짐이면 개별 저장', async () => {
     await downloadTweet(mk(2), '{id}_{index}.{ext}', { zip: false });
-    expect(downloadFile).toHaveBeenCalledTimes(2);
-    expect(saveBlob).not.toHaveBeenCalled();
+    expect(saveBlob).toHaveBeenCalledTimes(2);
+    expect(saveBlob.mock.calls.map((c) => c[1])).toEqual(['123_1.jpg', '123_2.jpg']);
   });
 
   it('개별 모드 실패는 throw', async () => {
-    downloadFile.mockRejectedValueOnce(new Error('x'));
+    fetchBlob.mockRejectedValueOnce(new Error('x'));
     await expect(downloadTweet(mk(2), '{id}_{index}.{ext}', { zip: false })).rejects.toThrow('1/2개 다운로드 실패');
   });
 
@@ -109,7 +105,7 @@ describe('downloadTweet', () => {
       return new Blob([u]);
     });
     const res = await downloadTweet(mk(3), '{id}_{index}.{ext}', { zip: true, zipPartial: 'partial' });
-    expect(res).toEqual({ saved: 2, failed: 1 });
+    expect(res).toEqual({ saved: 2, failed: 1, gifFallback: 0 });
     expect(saveBlob).toHaveBeenCalledTimes(1);
     expect(await entryNames(saveBlob.mock.calls[0][0])).toEqual(['123_1.jpg', '123_3.jpg']);
   });

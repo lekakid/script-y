@@ -34,3 +34,8 @@ export function getZipOptions(storage: ScopedStorage): ZipOptions {
     zipPartial: partial === 'partial' ? 'partial' : 'abort',
   };
 }
+
+export function getGifConvert(storage: ScopedStorage): boolean {
+  const v = storage.get<boolean>('gifConvert', true);
+  return typeof v === 'boolean' ? v : true;
+}

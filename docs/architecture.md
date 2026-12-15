@@ -214,15 +214,20 @@ export function fetchBlob(url: string): Promise<Blob>;            // 2xx 아니�
 export function saveBlob(blob: Blob, filename: string): void;     // objectURL은 10초 뒤 해제
 export function downloadFile(url: string, filename: string): Promise<void>; // fetchBlob + saveBlob
 
+// mp4.ts — 의존성 없는 최소 mp4 디먹서. demuxMp4(buf): Mp4Track { codec('avc1.PPCCLL'), description(avcC 내용), width, height, timescale, samples[{ data, timestamp(µs, ctts 반영), duration(µs), key }] }
+//   첫 video 트랙(hdlr 'vide')의 stsd(avc1/avc3)·stts·stsz·stsc·stco|co64·stss·ctts를 해석. stss 없으면 모두 key. avc1/avc3 아님·fragmented(moof/mvex)·video 트랙 없음은 Error throw. 편집 목록(elst)은 무시
+// gif.ts — canConvertGif(): VideoDecoder·EncodedVideoChunk 존재 여부. mp4ToGif(blob): Promise<Blob>(image/gif) — demuxMp4 → VideoDecoder → canvas RGBA → gifenc(quantize 256, 프레임별 팔레트, repeat 0).
+//   디코더 출력(표시 순서)을 한 프레임씩 늦춰 쓰며 다음 프레임 timestamp로 지연을 구한다(10ms 단위 반올림, 최소 20ms). 해상도 원본 유지, VideoFrame은 항상 close, 몇 샘플마다 setTimeout 0으로 양보. 실패 시 throw
 // queue.ts — 동시 3개
 //   opts.zip && 미디어 2개 이상 → fetchBlob만 동시 3개로 받고(진행률=받은 개수) client-zip downloadZip으로 묶어 saveBlob(formatZipName).
 //     zip 안 이름은 formatFilename 결과('/'는 폴더), 겹치면 확장자 앞에 ` (2)`, ` (3)`. 엔트리는 원래 미디어 순서.
 //     zipPartial 'abort'(기본): 하나라도 실패하면 저장 없이 throw. 'partial': 성공분만 저장, 전부 실패면 throw.
-//   그 외 → 파일마다 저장. 실패가 있으면 throw `${failed}/${total}개 다운로드 실패`.
-export interface DownloadOptions { zip?: boolean; zipPartial?: 'abort' | 'partial'; onProgress?: (done: number, total: number) => void; }
-export function downloadTweet(t: TweetMedia, template: string, opts?: DownloadOptions): Promise<{ saved: number; failed: number }>;
+//   그 외 → 파일마다 fetchBlob 후 끝나는 대로 saveBlob. 실패가 있으면 throw `${failed}/${total}개 다운로드 실패`.
+//   opts.gifConvert && item.type==='gif' && canConvertGif() → 받은 mp4를 mp4ToGif로 변환하고 이름은 formatFilename({...item, ext:'gif'}). 변환 실패 시 mp4 Blob·mp4 이름으로 저장하고 gifFallback++ (단일·zip 공통)
+export interface DownloadOptions { zip?: boolean; zipPartial?: 'abort' | 'partial'; gifConvert?: boolean; onProgress?: (done: number, total: number) => void; }
+export function downloadTweet(t: TweetMedia, template: string, opts?: DownloadOptions): Promise<{ saved: number; failed: number; gifFallback: number }>;
 
-// settings.ts — ctx.storage 사용. 키 'template'(공백이면 DEFAULT_TEMPLATE), 'zip'(boolean, 기본 true), 'zipPartial'('abort'|'partial', 기본 'abort'; 잘못된 값이면 기본값). getZipOptions(storage): { zip, zipPartial }. 다운로드 기록은 저장하지 않는다
+// settings.ts — ctx.storage 사용. 키 'template'(공백이면 DEFAULT_TEMPLATE), 'zip'(boolean, 기본 true), 'zipPartial'('abort'|'partial', 기본 'abort'; 잘못된 값이면 기본값), 'gifConvert'(boolean, 기본 true). getZipOptions(storage): { zip, zipPartial }, getGifConvert(storage): boolean. 다운로드 기록은 저장하지 않는다
 //   previewFilename(template): 고정 예시 트윗(XDevelopers, 사진 jpg)으로 formatFilename 결과를 돌려준다(패널 미리보기용)
 // dom-fallback.ts — 범위 scope: 'own'(인용 프레임 밖) | 'quote'(첫 인용 프레임 안)
 //   collectFromDom(article, scope, tweetId, screenName): TweetMedia | null  — 사진·GIF만 수집(캐시에 없을 때의 마지막 수단)
@@ -239,7 +244,8 @@ export function downloadTweet(t: TweetMedia, template: string, opts?: DownloadOp
 //   모달 오른쪽 위 툴바(SEL_MEDIA_VIEWER.toolbar)의 » 버튼 앞에 다운로드 버튼을 넣는다(툴바는 인라인 flex+gap 8px, 정리 시 복원). 같은 트윗 안 이동은 버튼 유지,
 //   툴바가 교체되면 다시 붙이고 URL을 벗어나면 버튼·감시 제거. host.attach({tweetId, screenName})가 버튼·Entry 등록을 맡는다(index.ts)
 // index.ts — defineFeature({ id: 'downloader', name: '미디어 다운로더', defaultEnabled: true, setup })
-//   setup에서 ctx.settings.text('template', 미리보기=previewFilename), toggle('zip'), select('zipPartial', 드롭다운)를 등록. 성공 토스트는 zip이면 `zip으로 다운로드 완료 (n개)`, partial 일부 실패면 `n개는 받지 못했어요.` 추가. prompt/confirm 미사용
+//   setup에서 ctx.settings.text('template', 미리보기=previewFilename), toggle('gifConvert', GIF는 .gif로 변환해 받기), toggle('zip'), select('zipPartial', 드롭다운)를 등록. 성공 토스트는 zip이면 `zip으로 다운로드 완료 (n개)`, partial 일부 실패면 `n개는 받지 못했어요.`, gifFallback>0이면 `GIF n개는 변환하지 못해 mp4로 저장했어요.` 추가. prompt/confirm 미사용
+//   다운로드가 진행 중(downloadTweet 대기 중)이면 beforeunload로 새로고침·탭 닫기·외부 이동을 막는다(x.com 안 SPA 이동은 페이지가 유지되므로 막지 않음). 정리 시 리스너 제거
 //   받기 대상은 본 트윗 / 인용 트윗(getQuotedTweet). 각각 "미디어 있음" = mediaStore 캐시 또는 hasMediaInDom.
 //   대상 0개 → 버튼 disabled(article을 MutationObserver로 지켜보다 활성화되면 해제), 1개 → 바로 받기,
 //   2개 → openTargetMenu로 선택("모두" 항목 없음). 인용 트윗은 자기 TweetMedia(자기 id·작성자)로 받아 파일명도 인용 트윗 기준
