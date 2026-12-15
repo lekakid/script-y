@@ -202,7 +202,7 @@ export const mediaStore: { put(t: TweetMedia): void; get(tweetId: string): Tweet
 export const DEFAULT_TEMPLATE = '{user}_{id}_{index}.{ext}';
 export function formatFilename(template: string, t: TweetMedia, item: MediaItem, index: number): string;
 
-// downloader.ts — GM_download 우선, 실패 시 GM_xmlhttpRequest(blob) + <a download>
+// downloader.ts — GM_xmlhttpRequest(blob) + <a download>. GM_download은 브라우저 다운로드 API 권한을 요구하므로 쓰지 않는다.
 export function downloadFile(url: string, filename: string): Promise<void>;
 
 // queue.ts — 동시 3개

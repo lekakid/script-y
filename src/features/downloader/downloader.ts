@@ -1,4 +1,4 @@
-import { GM_download, GM_xmlhttpRequest } from '$';
+import { GM_xmlhttpRequest } from '$';
 
 function viaXhr(url: string, filename: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -27,26 +27,7 @@ function viaXhr(url: string, filename: string): Promise<void> {
   });
 }
 
-function viaGmDownload(url: string, filename: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    try {
-      GM_download({
-        url,
-        name: filename,
-        onload: () => resolve(),
-        onerror: (e) => reject(new Error(`GM_download: ${e.error}`)),
-        ontimeout: () => reject(new Error('GM_download timeout')),
-      });
-    } catch (e) {
-      reject(e);
-    }
-  });
-}
-
-export async function downloadFile(url: string, filename: string): Promise<void> {
-  try {
-    await viaGmDownload(url, filename);
-  } catch {
-    await viaXhr(url, filename);
-  }
+// GM_download은 매니저의 브라우저 다운로드 API 권한을 요구하므로 쓰지 않는다.
+export function downloadFile(url: string, filename: string): Promise<void> {
+  return viaXhr(url, filename);
 }
