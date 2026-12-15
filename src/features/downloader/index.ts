@@ -8,7 +8,7 @@ import { collectFromDom, hasUnsupportedVideo } from './dom-fallback';
 import { mediaStore } from './store';
 import { downloadTweet } from './queue';
 import { DEFAULT_TEMPLATE } from './filename';
-import { addHistory, clearHistory, getHistory, getTemplate, previewFilename } from './settings';
+import { getTemplate, previewFilename } from './settings';
 
 export default defineFeature({
   id: 'downloader',
@@ -16,7 +16,8 @@ export default defineFeature({
   defaultEnabled: true,
   setup(ctx) {
     const { storage, log } = ctx;
-    const done = new Set<string>(getHistory(storage));
+    // 이번 페이지에서 받은 트윗만 기억한다(저장하지 않음). 새로고침하면 비워진다.
+    const done = new Set<string>();
     const buttons = new Map<string, Set<DownloadButton>>();
 
     const setAll = (tweetId: string, state: Parameters<DownloadButton['setState']>[0], p?: { done: number; total: number }) => {
@@ -40,7 +41,6 @@ export default defineFeature({
       try {
         await downloadTweet(t, getTemplate(storage), (d, total) => setAll(tweetId, 'loading', { done: d, total }));
         done.add(tweetId);
-        addHistory(storage, tweetId);
         setAll(tweetId, 'done');
         toast(`다운로드 완료 (${t.media.length}개)`, { type: 'success' });
         if (partial) toast('동영상은 받지 못했어요. 페이지를 새로고침하면 받을 수 있어요.', { type: 'info' });
@@ -77,19 +77,6 @@ export default defineFeature({
       default: DEFAULT_TEMPLATE,
       hint: '토큰: {user} {id} {index} {date} {ext}',
       preview: previewFilename,
-    });
-
-    ctx.settings.action({
-      label: '다운로드 기록 초기화',
-      confirm: '다운로드 기록을 모두 지울까요?',
-      tone: 'danger',
-      badge: () => `${done.size}개`,
-      run: () => {
-        clearHistory(storage);
-        done.clear();
-        buttons.forEach((set) => set.forEach((b) => b.setState('idle')));
-        toast('다운로드 기록을 초기화했어요.', { type: 'info' });
-      },
     });
 
     return () => {

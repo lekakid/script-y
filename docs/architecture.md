@@ -190,11 +190,12 @@ export function downloadFile(url: string, filename: string): Promise<void>;
 // queue.ts — 동시 3개
 export function downloadTweet(t: TweetMedia, template: string, onProgress?: (done: number, total: number) => void): Promise<void>;
 
-// settings.ts — ctx.storage 사용. 키 'template'(공백이면 DEFAULT_TEMPLATE), 'history'(받은 tweetId 목록, 최대 10000)
+// settings.ts — ctx.storage 사용. 키 'template'(공백이면 DEFAULT_TEMPLATE). 다운로드 기록은 저장하지 않는다
 //   previewFilename(template): 고정 예시 트윗(XDevelopers, 사진 jpg)으로 formatFilename 결과를 돌려준다(패널 미리보기용)
 // button.ts — 액션 바 버튼 렌더, 상태: idle / loading / done / error
 // index.ts — defineFeature({ id: 'downloader', name: '미디어 다운로더', defaultEnabled: true, setup })
-//   setup에서 ctx.settings.text('template', 미리보기=previewFilename)와 ctx.settings.action('다운로드 기록 초기화', confirm·danger·badge)를 등록. prompt/confirm 미사용
+//   setup에서 ctx.settings.text('template', 미리보기=previewFilename)를 등록. prompt/confirm 미사용
+//   받은 tweetId는 메모리 Set에만 두어 이번 페이지 동안만 버튼을 done으로 표시한다(새로고침하면 비워짐)
 ```
 
 ## 메타데이터
