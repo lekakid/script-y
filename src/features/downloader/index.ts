@@ -8,7 +8,7 @@ import { collectFromDom, hasUnsupportedVideo } from './dom-fallback';
 import { mediaStore } from './store';
 import { downloadTweet } from './queue';
 import { DEFAULT_TEMPLATE } from './filename';
-import { addHistory, clearHistory, getHistory, getTemplate, setTemplate } from './settings';
+import { addHistory, clearHistory, getHistory, getTemplate, previewFilename } from './settings';
 
 export default defineFeature({
   id: 'downloader',
@@ -73,24 +73,25 @@ export default defineFeature({
       if (el) added.add(el);
     });
 
-    ctx.menu.register('파일명 템플릿 변경', () => {
-      const cur = getTemplate(storage);
-      const input = prompt(
-        '파일명 템플릿\n토큰: {user} {id} {index} {date} {ext}\n비워 두면 기본값으로 되돌립니다.',
-        cur,
-      );
-      if (input === null) return;
-      const next = input.trim() || DEFAULT_TEMPLATE;
-      setTemplate(storage, next);
-      toast(`템플릿: ${next}`, { type: 'info' });
+    ctx.settings.text({
+      key: 'template',
+      label: '파일명 템플릿',
+      default: DEFAULT_TEMPLATE,
+      hint: '토큰: {user} {id} {index} {date} {ext}',
+      preview: previewFilename,
     });
 
-    ctx.menu.register('다운로드 기록 초기화', () => {
-      if (!confirm('다운로드 기록을 모두 지울까요?')) return;
-      clearHistory(storage);
-      done.clear();
-      buttons.forEach((set) => set.forEach((b) => b.setState('idle')));
-      toast('다운로드 기록을 초기화했어요.', { type: 'info' });
+    ctx.settings.action({
+      label: '다운로드 기록 초기화',
+      confirm: '다운로드 기록을 모두 지울까요?',
+      tone: 'danger',
+      badge: () => `${done.size}개`,
+      run: () => {
+        clearHistory(storage);
+        done.clear();
+        buttons.forEach((set) => set.forEach((b) => b.setState('idle')));
+        toast('다운로드 기록을 초기화했어요.', { type: 'info' });
+      },
     });
 
     return () => {

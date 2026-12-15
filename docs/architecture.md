@@ -10,10 +10,10 @@ src/
 ├─ features/          # 기능 단위. 기능 폴더끼리 서로 import 금지
 │  ├─ index.ts        # 기능 레지스트리 배열
 │  └─ downloader/
-├─ core/              # 기능 시스템: feature, registry, events
+├─ core/              # 기능 시스템: feature, registry, events, settings
 ├─ x/                 # X 사이트 지식: 후킹, 옵저버, 라우터, 셀렉터, 트윗 DOM
 ├─ lib/               # 사이트 무관 유틸: storage, menu, style, toast, log
-└─ ui/                # 공용 UI: action-bar-slot, settings-panel
+└─ ui/                # 공용 UI: action-bar-slot, launcher, settings-panel
 ```
 
 허용 방향: `features → x, ui, lib, core` / `ui → x, lib, core` / `x → lib, core` / `core → lib` / `lib → (없음)`.
@@ -41,7 +41,7 @@ export const bus: EventBus<AppEvents>;
 ```ts
 import type { ScopedStorage } from '../lib/storage';
 import type { Logger } from '../lib/log';
-import type { MenuApi } from '../lib/menu';
+import type { SettingsApi } from './settings';
 import type { EventBus, AppEvents } from './events';
 
 export interface FeatureContext {
@@ -49,7 +49,7 @@ export interface FeatureContext {
   storage: ScopedStorage;          // createStorage(id)
   log: Logger;                     // createLogger(id)
   events: EventBus<AppEvents>;     // bus
-  menu: MenuApi;                   // createMenu(name)
+  settings: SettingsApi;           // 설정 패널에 항목 등록 (createSettings)
 }
 export interface Feature {
   id: string;
@@ -59,6 +59,20 @@ export interface Feature {
   setup(ctx: FeatureContext): void | (() => void);     // 정리 함수 반환 가능
 }
 export function defineFeature(feature: Feature): Feature;
+```
+
+### `src/core/settings.ts`
+```ts
+// 기능별 설정 섹션 레지스트리. 기능은 setup에서 ctx.settings로 항목을 등록하고, 설정 패널이 읽어 그린다. 기능이 정리되면 섹션도 사라진다.
+export interface TextSettingOptions { key: string; label: string; default: string; hint?: string; preview?: (value: string) => string; onChange?: (value: string) => void; }
+export interface ActionSettingOptions { label: string; confirm?: string; badge?: () => string; tone?: 'default' | 'danger'; run: () => void | Promise<void>; }
+export interface SettingsApi { text(opts: TextSettingOptions): void; action(opts: ActionSettingOptions): void; }
+
+export function createSettings(featureId: string, featureName: string, storage: ScopedStorage): { api: SettingsApi; dispose(): void }; // registry 전용
+export function getSettingsSections(): SettingsSection[];            // 항목이 있는 섹션만, 등록 순서
+export function onSettingsChange(fn: () => void): () => void;        // 구독, 해제 함수 반환
+export function readText(item): string;                              // 현재 값(공백이면 default)
+export function writeText(item, value: string): string;             // 저장(공백이면 default) 후 onChange
 ```
 
 ### `src/core/registry.ts`
@@ -80,7 +94,7 @@ export function createStorage(namespace: string): ScopedStorage;
 export interface Logger { debug(...a: unknown[]): void; info(...a: unknown[]): void; warn(...a: unknown[]): void; error(...a: unknown[]): void; }
 export function createLogger(scope: string): Logger;
 
-// menu.ts — GM_registerMenuCommand, 라벨 앞에 `[<scope>] `
+// menu.ts — GM_registerMenuCommand, 라벨 앞에 `[<scope>] `. main에서 `[Y] 설정 열기` 한 개만 등록(런처를 숨겼을 때 비상 진입로)
 export interface MenuApi { register(label: string, fn: () => void): void; }
 export function createMenu(scope: string): MenuApi;
 
@@ -119,7 +133,10 @@ export function getActionBar(article: HTMLElement): HTMLElement | null; // [role
 // action-bar-slot.ts — 같은 article에 같은 id 버튼은 한 번만. order 오름차순으로 액션 바 끝쪽에 배치
 export function addActionButton(article: HTMLElement, opts: { id: string; order: number; render: () => HTMLElement }): HTMLElement | null;
 
-// settings-panel.ts — 기능 목록과 켜기/끄기 토글(setFeatureEnabled), "새로고침 후 반영" 안내
+// launcher.ts — 왼쪽 아래 고정 버튼, Shadow DOM, X 테마 추종. 설정 `ui.launcher.visible`로 숨김. 누르면 openSettingsPanel
+export function mountLauncher(features: Feature[]): void;
+
+// settings-panel.ts — 기능 토글(setFeatureEnabled) + 화면 설정 + 기능별 섹션(getSettingsSections), "새로고침 후 반영" 안내
 export function openSettingsPanel(features: Feature[]): void;
 ```
 
@@ -127,7 +144,7 @@ export function openSettingsPanel(features: Feature[]): void;
 1. document-start에 즉시: `installInterceptor()` → `installSsrCollector()` → `startRouter()` → `startFeatures(features)`
    (첫 GraphQL 응답이 DOM 준비 전에 올 수 있으므로 기능의 이벤트 구독을 먼저 걸어 둔다. 따라서 기능 `setup`은 DOM에 바로 접근하지 말고 이벤트 안에서 접근할 것)
 2. DOM 준비 후 `startTweetObserver()`
-3. 메뉴 `[Y] 설정` → `openSettingsPanel(features)`
+3. DOM 준비 후 `mountLauncher(features)`, 메뉴 `[Y] 설정 열기` → `openSettingsPanel(features)`
 
 ## downloader 기능 내부 계약 (`src/features/downloader/`)
 
@@ -154,9 +171,11 @@ export function downloadFile(url: string, filename: string): Promise<void>;
 // queue.ts — 동시 3개
 export function downloadTweet(t: TweetMedia, template: string, onProgress?: (done: number, total: number) => void): Promise<void>;
 
-// settings.ts — ctx.storage 사용. 키 'template', 'history'(받은 tweetId 목록, 최대 10000)
+// settings.ts — ctx.storage 사용. 키 'template'(공백이면 DEFAULT_TEMPLATE), 'history'(받은 tweetId 목록, 최대 10000)
+//   previewFilename(template): 고정 예시 트윗(XDevelopers, 사진 jpg)으로 formatFilename 결과를 돌려준다(패널 미리보기용)
 // button.ts — 액션 바 버튼 렌더, 상태: idle / loading / done / error
 // index.ts — defineFeature({ id: 'downloader', name: '미디어 다운로더', defaultEnabled: true, setup })
+//   setup에서 ctx.settings.text('template', 미리보기=previewFilename)와 ctx.settings.action('다운로드 기록 초기화', confirm·danger·badge)를 등록. prompt/confirm 미사용
 ```
 
 ## 메타데이터

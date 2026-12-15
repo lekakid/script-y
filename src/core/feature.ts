@@ -1,6 +1,6 @@
 import type { ScopedStorage } from '../lib/storage';
 import type { Logger } from '../lib/log';
-import type { MenuApi } from '../lib/menu';
+import type { SettingsApi } from './settings';
 import type { EventBus, AppEvents } from './events';
 
 export interface FeatureContext {
@@ -8,7 +8,8 @@ export interface FeatureContext {
   storage: ScopedStorage;
   log: Logger;
   events: EventBus<AppEvents>;
-  menu: MenuApi;
+  /** 설정 패널에 이 기능의 섹션 항목 등록 */
+  settings: SettingsApi;
 }
 
 export interface Feature {

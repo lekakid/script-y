@@ -1,75 +1,210 @@
 import type { Feature } from '../core/feature';
 import { isFeatureEnabled, setFeatureEnabled } from '../core/registry';
-import { addStyle } from '../lib/style';
+import {
+  getSettingsSections,
+  onSettingsChange,
+  readText,
+  writeText,
+  type SettingsItem,
+} from '../core/settings';
+import { toast } from '../lib/toast';
+import { getRoot, isLauncherVisible, refreshTheme, setLauncherVisible } from './root';
 
-let styled = false;
-function ensureStyle(): void {
-  if (styled) return;
-  styled = true;
-  addStyle(`
-.y-panel-overlay{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-.y-panel{box-sizing:border-box;width:min(420px,calc(100vw - 32px));max-height:80vh;overflow:auto;padding:20px;border-radius:16px;background:#fff;color:#0f1419;border:1px solid rgba(128,128,128,.35);box-shadow:0 8px 32px rgba(0,0,0,.35)}
-.y-panel-title{margin:0 0 4px;font-size:18px;font-weight:700}
-.y-panel-note{margin:0 0 14px;font-size:13px;color:#536471}
-.y-panel-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(128,128,128,.25);font-size:15px;cursor:pointer}
-.y-panel-row input{width:18px;height:18px;margin:0;accent-color:#1d9bf0}
-.y-panel-hint{display:none;margin:12px 0 0;font-size:13px;color:#1d9bf0}
-.y-panel-hint.y-panel-show{display:block}
-.y-panel-close{margin-top:16px;padding:8px 18px;border:0;border-radius:9999px;background:#0f1419;color:#fff;font-size:14px;font-weight:700;cursor:pointer}
-@media (prefers-color-scheme:dark){
-.y-panel{background:#16181c;color:#e7e9ea;border-color:rgba(255,255,255,.2)}
-.y-panel-note{color:#8b98a5}
-.y-panel-close{background:#eff3f4;color:#0f1419}
-}
-`);
-}
+type TextItem = Extract<SettingsItem, { kind: 'text' }>;
+type ActionItem = Extract<SettingsItem, { kind: 'action' }>;
 
 let current: { close(): void } | null = null;
 
-export function openSettingsPanel(features: Feature[]): void {
-  current?.close();
-  ensureStyle();
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
 
-  const overlay = document.createElement('div');
-  overlay.className = 'y-panel-overlay';
-  const panel = document.createElement('div');
-  panel.className = 'y-panel';
+function toggleRow(label: string, checked: boolean, onChange: (v: boolean) => void): HTMLElement {
+  const row = el('label', 'y-row');
+  const cb = el('input');
+  cb.type = 'checkbox';
+  cb.checked = checked;
+  cb.addEventListener('change', () => onChange(cb.checked));
+  row.append(cb, el('span', undefined, label));
+  return row;
+}
+
+function renderText(item: TextItem): HTMLElement {
+  const box = el('div', 'y-field');
+  box.append(el('span', 'y-label', item.label));
+
+  const line = el('div', 'y-inline');
+  const input = el('input', 'y-input');
+  input.type = 'text';
+  input.value = readText(item);
+  input.spellcheck = false;
+  const saved = el('span', 'y-saved', '저장됨');
+  const reset = el('button', 'y-small', '기본값');
+  reset.type = 'button';
+  line.append(input, saved, reset);
+  box.append(line);
+
+  if (item.hint) box.append(el('p', 'y-sub', item.hint));
+  const preview = el('p', 'y-preview');
+  box.append(preview);
+
+  const updatePreview = (value: string) => {
+    if (!item.preview) {
+      preview.hidden = true;
+      return;
+    }
+    try {
+      preview.textContent = `미리보기: ${item.preview(value.trim() ? value : item.default)}`;
+      preview.hidden = false;
+    } catch {
+      preview.hidden = true;
+    }
+  };
+  updatePreview(input.value);
+  input.addEventListener('input', () => updatePreview(input.value));
+
+  let timer: number | undefined;
+  const save = (value: string) => {
+    const next = writeText(item, value);
+    input.value = next;
+    updatePreview(next);
+    saved.classList.add('y-show');
+    clearTimeout(timer);
+    timer = window.setTimeout(() => saved.classList.remove('y-show'), 1500);
+  };
+  input.addEventListener('change', () => save(input.value));
+  input.addEventListener('blur', () => {
+    if (input.value !== readText(item)) save(input.value);
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      save(input.value);
+    }
+  });
+  reset.addEventListener('click', () => save(item.default));
+  return box;
+}
+
+function renderAction(item: ActionItem): HTMLElement {
+  const box = el('div', 'y-action');
+  const line = el('div');
+  const btn = el('button', 'y-btn', item.label);
+  btn.type = 'button';
+  btn.dataset.tone = item.tone === 'danger' ? 'danger' : 'default';
+  const badge = el('span', 'y-badge');
+  const refreshBadge = () => {
+    try {
+      badge.textContent = item.badge?.() ?? '';
+    } catch {
+      badge.textContent = '';
+    }
+  };
+  refreshBadge();
+  line.append(btn, badge);
+  box.append(line);
+
+  const execute = async () => {
+    btn.disabled = true;
+    try {
+      await item.run();
+    } catch (e) {
+      console.error(e);
+      toast(e instanceof Error ? e.message : String(e), { type: 'error' });
+    } finally {
+      btn.disabled = false;
+      refreshBadge();
+    }
+  };
+
+  let confirmBox: HTMLElement | null = null;
+  btn.addEventListener('click', () => {
+    if (!item.confirm) {
+      void execute();
+      return;
+    }
+    if (confirmBox) return;
+    confirmBox = el('div', 'y-confirm');
+    const ok = el('button', 'y-btn y-ok', '확인');
+    const cancel = el('button', 'y-btn', '취소');
+    ok.type = cancel.type = 'button';
+    const dismiss = () => {
+      confirmBox?.remove();
+      confirmBox = null;
+    };
+    ok.addEventListener('click', () => {
+      dismiss();
+      void execute();
+    });
+    cancel.addEventListener('click', dismiss);
+    confirmBox.append(el('span', undefined, item.confirm), ok, cancel);
+    box.append(confirmBox);
+    cancel.focus();
+  });
+  return box;
+}
+
+export function openSettingsPanel(features: Feature[]): void {
+  const root = getRoot();
+  if (!root) return;
+  current?.close();
+  refreshTheme();
+
+  const overlay = el('div', 'y-overlay');
+  const panel = el('div', 'y-panel');
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
+  panel.setAttribute('aria-label', 'Y 설정');
 
-  const title = document.createElement('h2');
-  title.className = 'y-panel-title';
-  title.textContent = 'Y 설정';
-  const note = document.createElement('p');
-  note.className = 'y-panel-note';
-  note.textContent = '기능을 켜고 끌 수 있어요.';
-  panel.append(title, note);
+  panel.append(el('h2', 'y-title', 'Y 설정'), el('p', 'y-note', '기능을 켜고 끌 수 있어요.'));
 
-  const hint = document.createElement('p');
-  hint.className = 'y-panel-hint';
-  hint.textContent = '변경 사항은 새로고침 후 반영됩니다.';
-
+  // 섹션 1: 기능
+  panel.append(el('h3', 'y-h', '기능'));
+  const hint = el('p', 'y-hint', '변경 사항은 새로고침 후 반영됩니다.');
   for (const f of features) {
-    const row = document.createElement('label');
-    row.className = 'y-panel-row';
-    const cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.checked = isFeatureEnabled(f);
-    cb.addEventListener('change', () => {
-      setFeatureEnabled(f.id, cb.checked);
-      hint.classList.add('y-panel-show');
-    });
-    const name = document.createElement('span');
-    name.textContent = f.name;
-    row.append(cb, name);
-    panel.append(row);
+    panel.append(
+      toggleRow(f.name, isFeatureEnabled(f), (v) => {
+        setFeatureEnabled(f.id, v);
+        hint.classList.add('y-show');
+      }),
+    );
   }
   panel.append(hint);
 
-  const closeBtn = document.createElement('button');
+  // 섹션 2: 화면
+  panel.append(el('h3', 'y-h', '화면'));
+  panel.append(toggleRow('설정 버튼 표시', isLauncherVisible(), setLauncherVisible));
+  panel.append(
+    el('p', 'y-note', '숨겨도 Tampermonkey 메뉴의 "[Y] 설정 열기"로 다시 열 수 있어요.'),
+  );
+
+  // 기능별 설정 섹션
+  const dynamic = el('div');
+  panel.append(dynamic);
+  const renderSections = () => {
+    // 입력 중이면 입력 내용을 잃지 않도록 다시 그리지 않는다
+    const active = (dynamic.getRootNode() as ShadowRoot).activeElement;
+    if (active && dynamic.contains(active) && active instanceof HTMLInputElement) return;
+    dynamic.replaceChildren();
+    for (const s of getSettingsSections()) {
+      dynamic.append(el('h3', 'y-h', s.featureName));
+      for (const item of s.items) {
+        dynamic.append(item.kind === 'text' ? renderText(item) : renderAction(item));
+      }
+    }
+  };
+  renderSections();
+  const unsubscribe = onSettingsChange(renderSections);
+
+  const closeBtn = el('button', 'y-close', '닫기');
   closeBtn.type = 'button';
-  closeBtn.className = 'y-panel-close';
-  closeBtn.textContent = '닫기';
   panel.append(closeBtn);
   overlay.append(panel);
 
@@ -81,6 +216,7 @@ export function openSettingsPanel(features: Feature[]): void {
   };
   function close(): void {
     document.removeEventListener('keydown', onKey, true);
+    unsubscribe();
     overlay.remove();
     if (current === handle) current = null;
   }
@@ -92,6 +228,6 @@ export function openSettingsPanel(features: Feature[]): void {
     if (e.target === overlay) close();
   });
   document.addEventListener('keydown', onKey, true);
-  document.body.append(overlay);
+  root.append(overlay);
   closeBtn.focus();
 }
