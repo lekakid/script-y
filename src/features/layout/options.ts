@@ -22,12 +22,12 @@ export const NAV_ITEMS: NavItem[] = [
 
 /** 타임라인 폭 선택지. ''은 기본(600px) */
 export const WIDTH_OPTIONS: { value: string; label: string }[] = [
-  { value: '', label: '기본 (600px)' },
-  { value: '700', label: '700px' },
-  { value: '800', label: '800px' },
-  { value: '900', label: '900px' },
-  { value: '1000', label: '1000px' },
-  { value: 'max', label: '화면에 맞춤' },
+  { value: '', label: '기본' },
+  { value: '700', label: '700' },
+  { value: '800', label: '800' },
+  { value: '900', label: '900' },
+  { value: '1000', label: '1000' },
+  { value: 'max', label: '화면 맞춤' },
 ];
 
 /** px 값이 있는 폭 목록(max 제외) */

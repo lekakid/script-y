@@ -46,11 +46,28 @@ describe('buildLayoutCss', () => {
   });
   it('프레임 폭은 가운데 열 + 기본 나머지 폭(양쪽 열이 붙은 채 가운데 정렬)', () => {
     for (const extra of [424, 72, 680, 256]) expect(css).toContain(`max-width:calc(var(--y-w) + ${extra}px)`);
-    expect(css).toContain('[data-y-layout-hide-right]:not([data-y-layout-width]){--y-w:600px}');
+    expect(css).toContain('[data-y-layout-hide-right]:not([data-y-layout-editing]):not([data-y-layout-width]){--y-w:600px}');
     expect(css).not.toContain('justify-content:center');
   });
   it('셀 숨김은 1px 방식(display:none 아님)', () => {
     expect(css).toContain('height:1px !important');
     expect(css).toContain('[id$="-promoted"]');
+  });
+
+  it('숨김 규칙은 편집 중에는 꺼진다', () => {
+    const ne = ':not([data-y-layout-editing])';
+    expect(css).toContain(`html[data-y-layout-hide-ads]${ne} `);
+    expect(css).toContain(`html[data-y-layout-hide-wtf]${ne} `);
+    expect(css).toContain(`html[data-y-layout-hide-foryou]${ne} `);
+    expect(css).toContain(`html[data-y-layout-hide-nav~="grok"]${ne} `);
+    expect(css).toContain(`html[data-y-layout-hide-right]${ne} [data-app-frame] aside{display:none`);
+    // 폭 규칙은 편집 중에도 적용
+    expect(css).toContain('html[data-y-layout-width] [data-app-frame] main{max-width:var(--y-w)');
+  });
+  it('편집 중에는 숨김 대상을 빗금으로 표시하고 대상 위 커서는 pointer', () => {
+    expect(css).toContain('html[data-y-layout-editing][data-y-layout-hide-ads] ');
+    expect(css).toContain('repeating-linear-gradient(45deg');
+    expect(css).toContain('html[data-y-layout-editing][data-y-layout-hide-nav~="grok"] ');
+    expect(css).toContain('cursor:pointer');
   });
 });

@@ -2,6 +2,8 @@ export interface AppEvents {
   'x:graphql': { url: string; operation: string; json: unknown };
   'x:tweet': { article: HTMLElement; tweetId: string };
   'x:route': { url: URL; prev: URL | null };
+  /** 설정 패널 열기 요청(기능이 ui 모듈을 직접 부르지 않기 위함). featureId가 있으면 그 기능 탭을 연다. main.ts가 처리 */
+  'ui:open-settings': { featureId?: string };
 }
 
 export class EventBus<E> {

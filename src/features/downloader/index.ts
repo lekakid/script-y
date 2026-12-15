@@ -31,6 +31,7 @@ interface Entry {
 export default defineFeature({
   id: 'downloader',
   name: '미디어 다운로더',
+  description: '트윗의 사진·영상을 받는 버튼을 추가합니다',
   defaultEnabled: true,
   setup(ctx) {
     const { storage, log } = ctx;

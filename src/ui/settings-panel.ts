@@ -32,19 +32,9 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
-function toggleRow(label: string, checked: boolean, onChange: (v: boolean) => void): HTMLElement {
-  const row = el('label', 'y-row');
-  const cb = el('input');
-  cb.type = 'checkbox';
-  cb.checked = checked;
-  cb.addEventListener('change', () => onChange(cb.checked));
-  row.append(cb, el('span', undefined, label));
-  return row;
-}
-
 function renderText(item: TextItem): HTMLElement {
-  const box = el('div', 'y-field');
-  box.append(el('span', 'y-label', item.label));
+  const box = el('div', 'y-row y-blk');
+  box.append(el('div', 'y-label', item.label));
 
   const line = el('div', 'y-inline');
   const input = el('input', 'y-input');
@@ -99,47 +89,103 @@ function renderText(item: TextItem): HTMLElement {
   return box;
 }
 
-function renderToggle(item: ToggleItem): HTMLElement {
-  const box = el('div');
-  box.append(
-    toggleRow(item.label, readToggle(item), (v) => {
+function switchBtn(label: string, checked: boolean, small: boolean, onChange: (v: boolean) => void): HTMLButtonElement {
+  const b = el('button', small ? 'y-sw y-sm' : 'y-sw');
+  b.type = 'button';
+  b.setAttribute('role', 'switch');
+  b.setAttribute('aria-label', label);
+  let on = checked;
+  const apply = () => {
+    b.setAttribute('aria-checked', String(on));
+    b.classList.toggle('y-on', on);
+  };
+  apply();
+  b.addEventListener('click', () => {
+    on = !on;
+    apply();
+    onChange(on);
+  });
+  return b;
+}
+
+function renderToggle(item: ToggleItem, small: boolean): HTMLElement {
+  const row = el('div', 'y-row');
+  const t = el('div', 'y-t');
+  t.append(el('div', undefined, item.label));
+  if (item.hint) t.append(el('small', 'y-sub', item.hint));
+  row.append(
+    t,
+    switchBtn(item.label, readToggle(item), small, (v) => {
       writeToggle(item, v);
     }),
   );
-  if (item.hint) box.append(el('p', 'y-sub', item.hint));
-  return box;
+  return row;
 }
 
 let selectSeq = 0;
 
 function renderSelect(item: SelectItem): HTMLElement {
-  const box = el('div', 'y-field');
-  const id = `y-select-${selectSeq++}`;
-  const label = el('label', 'y-label', item.label);
-  label.htmlFor = id;
-  const select = el('select', 'y-input');
-  select.id = id;
-  for (const o of item.options) {
-    const opt = el('option', undefined, o.label);
-    opt.value = o.value;
-    select.append(opt);
+  const box = el('div', 'y-row y-blk');
+  const cur = readSelect(item);
+  if (item.display === 'segmented') {
+    const labelId = `y-select-${selectSeq++}`;
+    const label = el('div', 'y-label', item.label);
+    label.id = labelId;
+    const seg = el('div', 'y-seg');
+    seg.setAttribute('role', 'radiogroup');
+    seg.setAttribute('aria-labelledby', labelId);
+    const buttons: HTMLButtonElement[] = [];
+    const paint = (value: string) => {
+      buttons.forEach((b, i) => {
+        const on = item.options[i].value === value;
+        b.setAttribute('aria-checked', String(on));
+        b.classList.toggle('y-on', on);
+      });
+    };
+    for (const o of item.options) {
+      const b = el('button', undefined, o.label);
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.addEventListener('click', () => paint(writeSelect(item, o.value)));
+      buttons.push(b);
+      seg.append(b);
+    }
+    paint(cur);
+    box.append(label, seg);
+  } else {
+    const id = `y-select-${selectSeq++}`;
+    const label = el('label', 'y-label', item.label);
+    label.htmlFor = id;
+    const select = el('select', 'y-input');
+    select.id = id;
+    for (const o of item.options) {
+      const opt = el('option', undefined, o.label);
+      opt.value = o.value;
+      select.append(opt);
+    }
+    select.value = cur;
+    select.addEventListener('change', () => {
+      select.value = writeSelect(item, select.value);
+    });
+    box.append(label, select);
   }
-  select.value = readSelect(item);
-  select.addEventListener('change', () => {
-    select.value = writeSelect(item, select.value);
-  });
-  box.append(label, select);
   if (item.hint) box.append(el('p', 'y-sub', item.hint));
   return box;
 }
 
 function renderAction(item: ActionItem): HTMLElement {
-  const box = el('div', 'y-action');
-  const line = el('div');
-  const btn = el('button', 'y-btn', item.label);
+  const prominent = item.prominent === true;
+  const box = el('div', prominent ? 'y-cta' : 'y-row y-act');
+  const text = el('div', 'y-t');
+  if (prominent) text.append(el('b', undefined, item.label));
+  if (item.description) {
+    if (prominent) text.append(item.description);
+    else text.append(el('span', undefined, item.description));
+  }
+  const badge = el('span', 'y-badge');
+  const btn = el('button', prominent ? 'y-btn y-primary' : 'y-btn', item.label);
   btn.type = 'button';
   btn.dataset.tone = item.tone === 'danger' ? 'danger' : 'default';
-  const badge = el('span', 'y-badge');
   const refreshBadge = () => {
     try {
       badge.textContent = item.badge?.() ?? '';
@@ -148,8 +194,7 @@ function renderAction(item: ActionItem): HTMLElement {
     }
   };
   refreshBadge();
-  line.append(btn, badge);
-  box.append(line);
+  box.append(text, badge, btn);
 
   const execute = async () => {
     btn.disabled = true;
@@ -163,11 +208,15 @@ function renderAction(item: ActionItem): HTMLElement {
       refreshBadge();
     }
   };
+  const start = () => {
+    if (item.closePanel) closeSettingsPanel();
+    void execute();
+  };
 
   let confirmBox: HTMLElement | null = null;
   btn.addEventListener('click', () => {
     if (!item.confirm) {
-      void execute();
+      start();
       return;
     }
     if (confirmBox) return;
@@ -181,7 +230,7 @@ function renderAction(item: ActionItem): HTMLElement {
     };
     ok.addEventListener('click', () => {
       dismiss();
-      void execute();
+      start();
     });
     cancel.addEventListener('click', dismiss);
     confirmBox.append(el('span', undefined, item.confirm), ok, cancel);
@@ -191,16 +240,60 @@ function renderAction(item: ActionItem): HTMLElement {
   return box;
 }
 
+/** 항목을 group·grid·prominent 규칙에 따라 상자로 묶어 body에 그린다. */
+function renderItems(body: HTMLElement, items: SettingsItem[]): void {
+  let box: HTMLElement | null = null;
+  let grid: HTMLElement | null = null;
+  let prevGroup: string | undefined;
+  for (const item of items) {
+    if (item.kind === 'action' && item.prominent) {
+      box = null;
+      grid = null;
+      body.append(renderAction(item));
+      continue;
+    }
+    const group = item.kind === 'text' ? undefined : item.group;
+    if (!box || group !== prevGroup) {
+      if (group && group !== prevGroup) body.append(el('h4', 'y-gh', group));
+      box = el('div', 'y-grp');
+      body.append(box);
+      grid = null;
+    }
+    prevGroup = group;
+    if (item.kind === 'toggle' && item.layout === 'grid') {
+      if (!grid) {
+        grid = el('div', 'y-grid');
+        box.append(grid);
+      }
+      grid.append(renderToggle(item, true));
+      continue;
+    }
+    grid = null;
+    box.append(
+      item.kind === 'text'
+        ? renderText(item)
+        : item.kind === 'toggle'
+          ? renderToggle(item, false)
+          : item.kind === 'select'
+            ? renderSelect(item)
+            : renderAction(item),
+    );
+  }
+}
+
 /** 열려 있는 설정 패널을 닫는다(없으면 아무 일도 하지 않음). */
 export function closeSettingsPanel(): void {
   current?.close();
 }
 
-export function openSettingsPanel(features: Feature[]): void {
+export function openSettingsPanel(features: Feature[], featureId?: string): void {
   const root = getRoot();
   if (!root) return;
   current?.close();
   refreshTheme();
+
+  let active: Feature | undefined = features.find((f) => f.id === featureId) ?? features[0];
+  const touched = new Set<string>();
 
   const overlay = el('div', 'y-overlay');
   const panel = el('div', 'y-panel');
@@ -208,55 +301,115 @@ export function openSettingsPanel(features: Feature[]): void {
   panel.setAttribute('aria-modal', 'true');
   panel.setAttribute('aria-label', 'Y 설정');
 
-  panel.append(el('h2', 'y-title', 'Y 설정'), el('p', 'y-note', '기능을 켜고 끌 수 있어요.'));
-
-  // 섹션 1: 기능
-  panel.append(el('h3', 'y-h', '기능'));
-  const hint = el('p', 'y-hint', '변경 사항은 새로고침 후 반영됩니다.');
+  // 왼쪽 nav
+  const nav = el('nav', 'y-nav');
+  const tablist = el('div', 'y-tabs');
+  tablist.setAttribute('role', 'tablist');
+  tablist.setAttribute('aria-orientation', 'vertical');
+  const tabs = new Map<string, { btn: HTMLButtonElement; dot: HTMLElement }>();
   for (const f of features) {
-    panel.append(
-      toggleRow(f.name, isFeatureEnabled(f), (v) => {
-        setFeatureEnabled(f.id, v);
-        hint.classList.add('y-show');
-      }),
-    );
+    const btn = el('button', 'y-tab');
+    btn.type = 'button';
+    btn.setAttribute('role', 'tab');
+    const dot = el('span', 'y-dot');
+    btn.append(el('span', undefined, f.name), dot);
+    btn.addEventListener('click', () => select(f));
+    tabs.set(f.id, { btn, dot });
+    tablist.append(btn);
   }
-  panel.append(hint);
+  nav.append(el('h2', 'y-title', 'Y 설정'), tablist, el('div', 'y-foot', '변경은 즉시 저장됩니다'));
 
-  // 기능별 설정 섹션
-  const dynamic = el('div');
-  panel.append(dynamic);
-  const renderSections = () => {
-    // 입력 중이면 입력 내용을 잃지 않도록 다시 그리지 않는다
-    const active = (dynamic.getRootNode() as ShadowRoot).activeElement;
-    if (active && dynamic.contains(active) && (active instanceof HTMLInputElement || active instanceof HTMLSelectElement)) return;
-    dynamic.replaceChildren();
-    for (const s of getSettingsSections()) {
-      dynamic.append(el('h3', 'y-h', s.featureName));
-      let prevGroup: string | undefined;
-      for (const item of s.items) {
-        const group = item.kind === 'toggle' || item.kind === 'select' ? item.group : undefined;
-        if (group && group !== prevGroup) dynamic.append(el('h4', 'y-h', group));
-        prevGroup = group;
-        dynamic.append(
-          item.kind === 'text'
-            ? renderText(item)
-            : item.kind === 'toggle'
-              ? renderToggle(item)
-              : item.kind === 'select'
-                ? renderSelect(item)
-                : renderAction(item),
-        );
-      }
-    }
-  };
-  renderSections();
-  const unsubscribe = onSettingsChange(renderSections);
-
+  // 오른쪽
+  const main = el('div', 'y-main');
+  const head = el('div', 'y-head');
+  const body = el('div', 'y-body');
+  body.setAttribute('role', 'tabpanel');
+  const bottom = el('div', 'y-bottom');
+  const reload = el('div', 'y-reload');
+  const reloadBtn = el('button', undefined, '새로고침');
+  reloadBtn.type = 'button';
+  reloadBtn.addEventListener('click', () => location.reload());
+  reload.append(el('b', undefined, '기능을 켜고 끈 내용은 새로고침 후 반영됩니다'), reloadBtn);
   const closeBtn = el('button', 'y-close', '닫기');
   closeBtn.type = 'button';
-  panel.append(closeBtn);
+  bottom.append(reload, closeBtn);
+  main.append(head, body, bottom);
+  panel.append(nav, main);
   overlay.append(panel);
+
+  const paintTabs = () => {
+    for (const f of features) {
+      const t = tabs.get(f.id)!;
+      const sel = f === active;
+      t.btn.classList.toggle('y-on', sel);
+      t.btn.setAttribute('aria-selected', String(sel));
+      t.btn.tabIndex = sel ? 0 : -1;
+      const on = isFeatureEnabled(f);
+      t.dot.classList.toggle('y-off', !on);
+      t.dot.title = on ? '켜짐' : '꺼짐';
+    }
+  };
+
+  const renderBody = (force: boolean) => {
+    if (!force) {
+      // 입력 중이면 입력 내용을 잃지 않도록 다시 그리지 않는다
+      const a = (body.getRootNode() as Document | ShadowRoot).activeElement;
+      if (a && body.contains(a) && (a instanceof HTMLInputElement || a instanceof HTMLSelectElement)) return;
+    }
+    const top = body.scrollTop;
+    body.replaceChildren();
+    const f = active;
+    const items = f ? (getSettingsSections().find((s) => s.featureId === f.id)?.items ?? []) : [];
+    const empty = (msg: string) => body.append(el('p', 'y-empty', msg));
+    if (!f) empty('등록된 기능이 없습니다.');
+    else if (!isFeatureEnabled(f)) empty('이 기능은 꺼져 있습니다. 켜고 새로고침하면 설정이 나타납니다.');
+    else if (items.length === 0) {
+      empty(touched.has(f.id) ? '새로고침하면 설정이 나타납니다.' : '설정할 항목이 없습니다.');
+    } else renderItems(body, items);
+    body.scrollTop = top;
+  };
+
+  const renderHead = () => {
+    head.replaceChildren();
+    if (!active) return;
+    const f = active;
+    const info = el('div', 'y-hinfo');
+    info.append(el('h3', undefined, f.name));
+    if (f.description) info.append(el('p', undefined, f.description));
+    head.append(
+      info,
+      switchBtn(`${f.name} 켜기`, isFeatureEnabled(f), false, (v) => {
+        setFeatureEnabled(f.id, v);
+        touched.add(f.id);
+        reload.classList.add('y-show');
+        paintTabs();
+        renderBody(true);
+      }),
+    );
+  };
+
+  function select(f: Feature, focus = false): void {
+    active = f;
+    paintTabs();
+    renderHead();
+    renderBody(true);
+    body.scrollTop = 0;
+    if (focus) tabs.get(f.id)?.btn.focus();
+  }
+
+  tablist.addEventListener('keydown', (e) => {
+    const delta =
+      e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+    if (!delta || features.length === 0) return;
+    e.preventDefault();
+    const i = active ? features.indexOf(active) : 0;
+    select(features[(i + delta + features.length) % features.length], true);
+  });
+
+  paintTabs();
+  renderHead();
+  renderBody(true);
+  const unsubscribe = onSettingsChange(() => renderBody(false));
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -279,7 +432,7 @@ export function openSettingsPanel(features: Feature[]): void {
   });
   document.addEventListener('keydown', onKey, true);
   root.append(overlay);
-  closeBtn.focus();
+  (active ? tabs.get(active.id)!.btn : closeBtn).focus();
 }
 
 if (import.meta.hot) import.meta.hot.dispose(closeSettingsPanel);

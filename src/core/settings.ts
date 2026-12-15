@@ -23,6 +23,14 @@ export interface ActionSettingOptions {
   label: string;
   /** 있으면 실행 전에 패널 안에서 이 문구로 한 번 더 확인 */
   confirm?: string;
+  /** 버튼과 함께 보여 줄 설명 */
+  description?: string;
+  /** true면 강조 카드로 그린다(섹션의 주요 동작) */
+  prominent?: boolean;
+  /** true면 run 전에 설정 패널을 닫는다 */
+  closePanel?: boolean;
+  /** 같은 섹션 안에서 항목을 묶는 소제목 */
+  group?: string;
   /** 버튼 옆 보조 정보(예: "1234개"). 패널을 그릴 때마다 호출 */
   badge?: () => string;
   /** danger면 위험 색으로 표시 */
@@ -38,6 +46,8 @@ export interface ToggleSettingOptions {
   hint?: string;
   /** 같은 섹션 안에서 항목을 묶는 소제목. 직전 항목과 group이 다르면 패널이 소제목을 그린다. */
   group?: string;
+  /** 'grid'면 같은 group 안에서 이어진 grid 항목끼리 2열로 배치(짧은 라벨용) */
+  layout?: 'grid';
   /** 저장 직후 호출 */
   onChange?: (value: boolean) => void;
 }
@@ -50,6 +60,8 @@ export interface SelectSettingOptions {
   options: { value: string; label: string }[];
   hint?: string;
   group?: string;
+  /** 'segmented'면 이어 붙인 버튼 막대로, 기본('list')은 드롭다운으로 그린다 */
+  display?: 'list' | 'segmented';
   /** 저장 직후 호출 */
   onChange?: (value: string) => void;
 }

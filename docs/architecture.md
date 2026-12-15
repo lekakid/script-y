@@ -29,6 +29,7 @@ export interface AppEvents {
   'x:graphql': { url: string; operation: string; json: unknown };
   'x:tweet': { article: HTMLElement; tweetId: string };
   'x:route': { url: URL; prev: URL | null };
+  'ui:open-settings': { featureId?: string };  // 설정 패널 열기 요청. main.ts가 openSettingsPanel(features, featureId)로 처리
 }
 export class EventBus<E> {
   on<K extends keyof E>(type: K, fn: (payload: E[K]) => void): () => void; // 해제 함수 반환
@@ -55,6 +56,7 @@ export interface FeatureContext {
 export interface Feature {
   id: string;
   name: string;
+  description?: string;                                // 설정 패널 탭 머리의 한 줄 설명
   defaultEnabled: boolean;
   match?: (url: URL) => boolean;                       // 없으면 모든 경로
   setup(ctx: FeatureContext): void | (() => void);     // 정리 함수 반환 가능
@@ -66,11 +68,13 @@ export function defineFeature(feature: Feature): Feature;
 ```ts
 // 기능별 설정 섹션 레지스트리. 기능은 setup에서 ctx.settings로 항목을 등록하고, 설정 패널이 읽어 그린다. 기능이 정리되면 섹션도 사라진다.
 export interface TextSettingOptions { key: string; label: string; default: string; hint?: string; preview?: (value: string) => string; onChange?: (value: string) => void; }
-export interface ActionSettingOptions { label: string; confirm?: string; badge?: () => string; tone?: 'default' | 'danger'; run: () => void | Promise<void>; }
-export interface ToggleSettingOptions { key: string; label: string; default: boolean; hint?: string; group?: string; onChange?: (value: boolean) => void; }
-export interface SelectSettingOptions { key: string; label: string; default: string; options: { value: string; label: string }[]; hint?: string; group?: string; onChange?: (value: string) => void; }
+export interface ActionSettingOptions { label: string; confirm?: string; description?: string; prominent?: boolean; closePanel?: boolean; group?: string; badge?: () => string; tone?: 'default' | 'danger'; run: () => void | Promise<void>; }
+export interface ToggleSettingOptions { key: string; label: string; default: boolean; hint?: string; group?: string; layout?: 'grid'; onChange?: (value: boolean) => void; }
+export interface SelectSettingOptions { key: string; label: string; default: string; options: { value: string; label: string }[]; hint?: string; group?: string; display?: 'list' | 'segmented'; onChange?: (value: string) => void; }
 export interface SettingsApi { text(opts: TextSettingOptions): void; action(opts: ActionSettingOptions): void; toggle(opts: ToggleSettingOptions): void; select(opts: SelectSettingOptions): void; }
 // group: 같은 섹션 안에서 항목을 묶는 소제목. 패널은 직전 항목과 group이 다르고 group이 있으면 그 앞에 소제목을 그린다.
+// toggle layout:'grid' — 같은 group 안에서 이어진 grid 토글끼리 2열로 배치(짧은 라벨용). select display:'segmented' — 이어 붙인 버튼 막대.
+// action prominent — 강조 카드(설명 + 버튼), closePanel — run 전에 패널을 닫음.
 // toggle/select는 바꾸는 즉시 저장하고 onChange를 부른다(저장 버튼 없음, 기능 켜기/끄기와 달리 새로고침 불필요).
 
 export function createSettings(featureId: string, featureName: string, storage: ScopedStorage): { api: SettingsApi; dispose(): void }; // registry 전용
@@ -157,8 +161,9 @@ export function removeActionButtons(id: string): void; // 해당 id 버튼을 �
 export function mountLauncher(features: Feature[], onOpen: (features: Feature[]) => void): void; // 버튼이 settings-panel을 직접 import하지 않는다(HMR 경계 분리)
 export function unmountLauncher(): void;     // 버튼 제거, 재마운트 가능 상태로
 
-// settings-panel.ts — 기능 토글(setFeatureEnabled) + 기능별 섹션(getSettingsSections), "새로고침 후 반영" 안내
-export function openSettingsPanel(features: Feature[]): void;
+// settings-panel.ts — 탭형 대화상자: 왼쪽 기능 탭(켜짐 표시), 오른쪽 머리에 이름·description·기능 켜기 스위치(setFeatureEnabled),
+//   본문에 그 기능의 섹션(getSettingsSections). 아래 막대에 "새로고침 후 반영" 안내 + 새로고침 버튼. 꺼진 기능 탭은 빈 상태 안내
+export function openSettingsPanel(features: Feature[], featureId?: string): void; // featureId: 처음 열 탭(없으면 첫 기능)
 export function closeSettingsPanel(): void;  // 열린 패널 닫기
 
 // root.ts — Shadow DOM 호스트. unmountRoot()로 호스트·테마 감시 제거
@@ -169,7 +174,7 @@ export function closeSettingsPanel(): void;  // 열린 패널 닫기
 1. document-start에 즉시: `installInterceptor()` → `installSsrCollector()` → `startRouter()` → `startFeatures(features)`
    (첫 GraphQL 응답이 DOM 준비 전에 올 수 있으므로 기능의 이벤트 구독을 먼저 걸어 둔다. 따라서 기능 `setup`은 DOM에 바로 접근하지 말고 이벤트 안에서 접근할 것)
 2. DOM 준비 후 `startTweetObserver()`
-3. DOM 준비 후 `mountLauncher(features, open)`, 메뉴 `[Y] 설정 열기` → `openSettingsPanel(features)`
+3. DOM 준비 후 `mountLauncher(features, open)`, 메뉴 `[Y] 설정 열기` → `openSettingsPanel(features)`. `ui:open-settings` 이벤트 → `openSettingsPanel(features, featureId)`
 
 `startFeatures` 직후 `drainEarlyBuffer()`(dev 전용 버퍼 재생)가 호출된다.
 
@@ -242,6 +247,18 @@ export function downloadTweet(t: TweetMedia, template: string, onProgress?: (don
 
 - 셀 숨김은 `display:none`·`height:0`이 아니라 `height:1px; overflow:hidden; visibility:hidden`(li에 적용)이다. 타임라인이 가상 스크롤(li가 absolute + translateY)이라 display:none/height:0이면 크기를 다시 재지 않아 빈 공간이 남고, 1px이면 재측정되어 빈자리가 사라진다.
 - 설정 저장 키(ctx.storage): `width`(select), `hideRight`, `nav.<id>`, `hideAds`, `hideWhoToFollow`, `hideForYou`(toggle).
+- 설정 패널: 맨 위 강조 액션 '편집 시작'(closePanel), 폭은 segmented, 메뉴 토글은 라벨이 메뉴 이름뿐인 grid(그룹 '왼쪽 메뉴에서 숨기기').
+
+### 화면 편집 모드 (`edit-mode.ts`)
+`startEditMode(opts): () => void` — 실제 x.com 화면에서 숨길 요소를 눌러 고르고 타임라인 폭을 끌어서 정한다. 반환값은 즉시 종료(정리) 함수.
+- 시작하면 `<html>`에 `data-y-layout-editing`을 붙인다. 편집 중에는 숨김 규칙이 꺼지고(`:not([data-y-layout-editing])`), 숨긴 대상은 반투명 + 빨간 빗금으로 보인다. 셀도 1px로 접지 않는다.
+- 대상 ↔ 설정 키: `nav.<id>` ↔ `navLink(href)`, `hideRight` ↔ `aside`, `hideAds` ↔ `adCell`, `hideWhoToFollow` ↔ `whoToFollowCell`, `hideForYou` ↔ `forYouTab`. 대상을 누르면 그 값을 뒤집어 저장하고 즉시 반영한다.
+- 문서 캡처 단계에서 click·pointerdown·mousedown·auxclick을 막아 x.com의 원래 동작(링크 이동 등)을 막는다. Y UI(`#y-root`) 안의 이벤트는 건드리지 않는다.
+- 올려 둔 대상 표시, 폭 손잡이, 아래쪽 막대('변경 n개' · 되돌리기 · 완료)는 `getRoot()` shadow 안의 고정 레이어에 그린다(x.com DOM에 요소를 넣지 않음). 위치는 스크롤·resize에 rAF로 따라간다.
+- 폭 손잡이: `main` 오른쪽 끝. 끌면 가장 가까운 WIDTH_OPTIONS 단계로 붙고, 1000px 단계를 충분히 넘기면 `max`.
+- 되돌리기: 편집 시작 때의 값으로 복원. 완료·Esc: 종료 후 `ui:open-settings { featureId: 'layout' }`.
+- 편집 중 `hideForYou`를 켜도 팔로잉 전환은 하지 않고, 완료 시 켜진 상태면 한 번 시도한다.
+- 기능 정리(stop)·HMR 때 편집 모드도 종료한다(이때는 설정을 다시 열지 않음).
 - for-you 전환(`for-you.ts`): `hideForYou`가 켜져 있고 경로가 `/home`이면(옵션을 켜는 순간, 그리고 `x:route`로 홈에 진입할 때마다) 탭이 나타날 때까지 최대 10초 MutationObserver + 짧은 폴링으로 기다렸다가, for-you 탭이 `aria-selected="true"`이고 following 탭이 있으면 following 탭을 `.click()` 한다. 진입당 한 번만 시도하고 이후 사용자가 직접 탭을 바꾸는 것은 막지 않는다. setup에서는 DOM에 접근하지 않는다.
 
 ## 메타데이터

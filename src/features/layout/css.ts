@@ -9,6 +9,8 @@ export const ATTR = {
   hideAds: 'data-y-layout-hide-ads',
   hideWhoToFollow: 'data-y-layout-hide-wtf',
   hideForYou: 'data-y-layout-hide-foryou',
+  /** 화면 편집 모드 중에만 붙는다. 있으면 숨김 규칙이 꺼진다 */
+  editing: 'data-y-layout-editing',
 } as const;
 
 /** 상태 → html 속성(null이면 제거) */
@@ -44,10 +46,11 @@ const FRAME_EXTRA = {
 export function buildLayoutCss(): string {
   const w = `html[${ATTR.width}]`;
   const max = `html[${ATTR.width}="max"]`;
-  const hide = `html[${ATTR.hideRight}]`;
+  const ne = `:not([${ATTR.editing}])`;
+  const hide = `html[${ATTR.hideRight}]${ne}`;
   // 폭 또는 사이드바 숨김이 켜져 있고 '화면에 맞춤'이 아닐 때: 프레임 최대 폭을 '가운데 열 + 기본 나머지 폭'으로 맞춰
   // 메뉴·가운데 열·사이드바가 기본처럼 붙은 채 한 덩어리로 화면 가운데에 오게 한다.
-  const sized = `html:is([${ATTR.width}],[${ATTR.hideRight}]):not([${ATTR.width}="max"])`;
+  const sized = `html:is([${ATTR.width}],[${ATTR.hideRight}]${ne}):not([${ATTR.width}="max"])`;
   const sizedHide = `${hide}:not([${ATTR.width}="max"])`;
   const frameRules = (e: { withAside: number; navOnly: number }): string[] => [
     `${sized} ${S.appFrame}{max-width:calc(var(--y-w) + ${e.withAside}px) !important}`,
@@ -76,13 +79,27 @@ export function buildLayoutCss(): string {
   );
 
   for (const n of NAV_ITEMS) {
-    rules.push(`html[${ATTR.hideNav}~="${n.id}"] ${S.navLink(n.href)}{display:none !important}`);
+    rules.push(`html[${ATTR.hideNav}~="${n.id}"]${ne} ${S.navLink(n.href)}{display:none !important}`);
   }
 
   rules.push(
-    `html[${ATTR.hideAds}] ${S.adCell}{${COLLAPSE}}`,
-    `html[${ATTR.hideWhoToFollow}] ${S.whoToFollowCell}{${COLLAPSE}}`,
-    `html[${ATTR.hideForYou}] ${S.forYouTab}{display:none !important}`,
+    `html[${ATTR.hideAds}]${ne} ${S.adCell}{${COLLAPSE}}`,
+    `html[${ATTR.hideWhoToFollow}]${ne} ${S.whoToFollowCell}{${COLLAPSE}}`,
+    `html[${ATTR.hideForYou}]${ne} ${S.forYouTab}{display:none !important}`,
   );
+
+  // 편집 모드: 숨김 대상은 지우지 않고 반투명 + 빨간 빗금으로 표시, 대상 위에서는 손가락 커서
+  const ed = `html[${ATTR.editing}]`;
+  const mark =
+    'opacity:.45 !important;background:repeating-linear-gradient(45deg,rgba(244,33,46,.18) 0 6px,transparent 6px 12px) !important;outline:1px dashed rgba(244,33,46,.6) !important;outline-offset:-1px !important';
+  const targets = [S.aside, S.adCell, S.whoToFollowCell, S.forYouTab, ...NAV_ITEMS.map((n) => S.navLink(n.href))];
+  rules.push(
+    `${ed}[${ATTR.hideRight}] ${S.aside}{${mark}}`,
+    `${ed}[${ATTR.hideAds}] ${S.adCell}{${mark}}`,
+    `${ed}[${ATTR.hideWhoToFollow}] ${S.whoToFollowCell}{${mark}}`,
+    `${ed}[${ATTR.hideForYou}] ${S.forYouTab}{${mark}}`,
+  );
+  for (const n of NAV_ITEMS) rules.push(`${ed}[${ATTR.hideNav}~="${n.id}"] ${S.navLink(n.href)}{${mark}}`);
+  rules.push(`${ed} :is(${targets.join(',')}){cursor:pointer !important}`);
   return rules.join('\n');
 }

@@ -15,6 +15,8 @@ export interface FeatureContext {
 export interface Feature {
   id: string;
   name: string;
+  /** 설정 패널 탭 머리에 쓰는 한 줄 설명 */
+  description?: string;
   defaultEnabled: boolean;
   /** 없으면 모든 경로 */
   match?: (url: URL) => boolean;
