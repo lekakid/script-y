@@ -1,0 +1,26 @@
+import type { ScopedStorage } from '../lib/storage';
+import type { Logger } from '../lib/log';
+import type { MenuApi } from '../lib/menu';
+import type { EventBus, AppEvents } from './events';
+
+export interface FeatureContext {
+  id: string;
+  storage: ScopedStorage;
+  log: Logger;
+  events: EventBus<AppEvents>;
+  menu: MenuApi;
+}
+
+export interface Feature {
+  id: string;
+  name: string;
+  defaultEnabled: boolean;
+  /** 없으면 모든 경로 */
+  match?: (url: URL) => boolean;
+  /** 정리 함수를 반환할 수 있다 */
+  setup(ctx: FeatureContext): void | (() => void);
+}
+
+export function defineFeature(feature: Feature): Feature {
+  return feature;
+}

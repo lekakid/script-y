@@ -5,4 +5,6 @@ export const userscript: MonkeyUserScript = {
   name: 'Y',
   namespace: 'npm/vite-plugin-monkey',
   match: ['https://x.com/*', 'https://twitter.com/*'],
+  'run-at': 'document-start',
+  connect: ['pbs.twimg.com', 'video.twimg.com'],
 };

@@ -1,0 +1,83 @@
+import { addStyle } from '../../lib/style';
+
+export type ButtonState = 'idle' | 'loading' | 'done' | 'error';
+
+export interface DownloadButton {
+  el: HTMLElement;
+  setState(state: ButtonState, progress?: { done: number; total: number }): void;
+  /** 옆의 X 액션 버튼(예: 공유) 클래스를 빌려 크기·색·호버를 X와 똑같이 맞춘다. */
+  adopt(ref: HTMLElement): void;
+}
+
+const ICONS: Record<ButtonState, string> = {
+  idle: '<path d="M12 3v12m0 0l-5-5m5 5l5-5M5 20h14" />',
+  loading: '<path d="M12 3a9 9 0 1 0 9 9" />',
+  done: '<path d="M5 12.5l4.5 4.5L19 7.5" />',
+  error: '<path d="M12 7v6m0 4h.01M12 3l10 18H2z" />',
+};
+
+const TITLES: Record<ButtonState, string> = {
+  idle: '미디어 다운로드',
+  loading: '다운로드 중…',
+  done: '다운로드 완료 (다시 받으려면 클릭)',
+  error: '다운로드 실패 (다시 시도하려면 클릭)',
+};
+
+let styled = false;
+function ensureStyle(): void {
+  if (styled) return;
+  styled = true;
+  // .y-dl-native: X 클래스를 빌린 상태. X 유틸리티는 @layer 안에 있어 레이어 밖인 이 스타일이 항상 이기므로,
+  // 크기·색·호버는 폴백(:not(.y-dl-native))에만 지정하고 상태 색만 공통으로 덮어쓴다.
+  addStyle(`
+.y-dl-btn{cursor:pointer}
+.y-dl-btn:not(.y-dl-native){display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:9999px;background:transparent;color:rgb(102,102,102);padding:0;transition:background-color .15s,color .15s}
+.y-dl-btn:not(.y-dl-native):hover{background:rgba(29,155,240,.1);color:rgb(29,155,240)}
+.y-dl-btn svg{width:18.75px;height:18.75px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.y-dl-btn[data-state="loading"]{color:rgb(29,155,240);cursor:progress}
+.y-dl-btn[data-state="loading"] svg{animation:y-dl-spin 1s linear infinite}
+.y-dl-btn[data-state="done"]{color:rgb(0,186,124)}
+.y-dl-btn[data-state="error"]{color:rgb(244,33,46)}
+@keyframes y-dl-spin{to{transform:rotate(360deg)}}
+`);
+}
+
+export function createDownloadButton(opts: { done: boolean; onClick: () => void }): DownloadButton {
+  ensureStyle();
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'y-dl-btn';
+  el.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (el.dataset.state === 'loading') return;
+    opts.onClick();
+  });
+
+  let iconHost: HTMLElement = el;
+
+  const setState: DownloadButton['setState'] = (state, progress) => {
+    el.dataset.state = state;
+    let title = TITLES[state];
+    if (state === 'loading' && progress && progress.total > 0) {
+      title = `다운로드 중… (${progress.done}/${progress.total})`;
+    }
+    el.title = title;
+    el.setAttribute('aria-label', title);
+    iconHost.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[state]}</svg>`;
+  };
+
+  const adopt: DownloadButton['adopt'] = (ref) => {
+    const pill = ref.querySelector<HTMLElement>(':scope > span');
+    if (!ref.className || !pill?.className) return; // 구조가 다르면 폴백 스타일 유지
+    el.className = `${ref.className} y-dl-btn y-dl-native`;
+    const span = document.createElement('span');
+    span.className = pill.className;
+    el.replaceChildren(span);
+    iconHost = span;
+    setState((el.dataset.state as ButtonState | undefined) ?? 'idle');
+  };
+
+  setState(opts.done ? 'done' : 'idle');
+  return { el, setState, adopt };
+}
