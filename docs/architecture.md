@@ -11,7 +11,8 @@ src/
 │  ├─ index.ts        # 기능 레지스트리 배열
 │  ├─ downloader/
 │  ├─ layout/         # 화면 폭·메뉴·사이드바·액션 바 숨김(css.ts, options.ts, edit-mode.ts)
-│  └─ feed-filter/    # 광고·팔로우 추천·인증 계정 게시물 거르기(css.ts, users.ts, verified.ts)
+│  ├─ feed-filter/    # 광고·팔로우 추천·인증 계정 게시물 거르기(css.ts, users.ts, verified.ts)
+│  └─ share-copy/     # 공유 버튼 우클릭으로 게시물 링크 복사
 ├─ core/              # 기능 시스템: feature, registry, events, settings
 ├─ x/                 # X 사이트 지식: 후킹, 옵저버, 라우터, 셀렉터, 트윗 DOM
 ├─ lib/               # 사이트 무관 유틸: storage, menu, style, toast, log
@@ -151,6 +152,7 @@ export function drainEarlyBuffer(): void;
 
 // selectors.ts — 모든 DOM 셀렉터 상수. SEL_LAYOUT은 layout 기능용(앱 프레임·가운데 열·aside·사이드바 블록(검색창·Premium·트렌드·팔로우 추천·연관된 사람)·왼쪽 메뉴 링크(href 기준)·게시물 액션 바 버튼(actionItem(action)·actionBookmark(display:contents span을 감싼 div)·actionGrok)).
 //   SEL_FEED는 feed-filter용: cell(타임라인 셀)·adCell·whoToFollowCell·verifiedBadge(작성자 영역 `[id$="-author"]` 안의 파란 인증 아이콘 `use[href="#icon-verified-premium-color"]`; 금색 business·회색 정부 아이콘은 대상 아님)
+//   SEL.shareButton — 액션 바 공유 버튼(`[role="group"] button[data-engagement-action="share"]`, 왼쪽 클릭은 X 공유 메뉴)
 //   (SSR script는 셀렉터가 아니라 src 없는 script 전체를 보고 hasSsrData로 거른다)
 //   SEL_MEDIA_VIEWER — 미디어 보기 모달: surface(모달 표면), toolbar(오른쪽 위 » 버튼을 감싼 div, 클래스 기반)
 // tweet.ts
@@ -330,6 +332,14 @@ export function formatFollowerLimit(n: number): string;   // 0 → '꺼 둠', LI
 - 판정 규칙(`shouldHide`): enabled 아니면 show → DOM에 파란 배지 없으면 show → `user.type`이 있으면(기업·정부) show → exceptFollowing이면 user 없음 unknown, following이면 show → maxFollowers null이면 hide → followers 모름 unknown → followers < maxFollowers면 hide, 아니면 show. unknown은 일단 보여 두고 정보가 오면 다시 판정한다.
 - 동작: `x:tweet`마다 article 판정(작성자 = `getTweetAuthor`, 배지 = 인용 프레임 밖 작성자 영역의 `SEL_FEED.verifiedBadge`). 상세 화면 본문(URL의 status id == `getTweetId(article)`)은 제외. hide면 article에 `data-y-feed-hidden`. unknown은 pending에 두고 `x:graphql`로 사용자 정보가 갱신되면 pending(연결된 것만)을 다시 판정. 설정 `onChange`와 `x:route`는 처리한 article 전체를 다시 판정한다(연결이 끊긴 것은 버림). 정리 시 style·html 속성·article 속성·구독을 모두 제거한다.
 - 한계: 팔로워 수는 X 응답 데이터에서만 얻고 응답 시점의 값이며 메모리에만 최대 5000명을 둔다. 모르면 보여 둔다. 재게시는 원작자 기준으로 판정하고 인용 트윗 작성자는 판정하지 않는다. 광고 게시물은 작성 시각 링크가 없어 `x:tweet`이 발행되지 않으므로 인증 판정 대상이 아니다(광고 숨김으로 가린다).
+
+## share-copy 기능 내부 계약 (`src/features/share-copy/`)
+
+`defineFeature({ id: 'shareCopy', name: '링크 복사', defaultEnabled: true })`. 설정 항목 없음.
+
+- 문서 캡처 단계 `contextmenu` 리스너 하나. 대상이 `SEL.shareButton` 안이고 인용 프레임 밖이면 `closest(SEL.tweet)` 게시물의 `tweetUrl(article)`(`https://x.com/<getTweetAuthor>/status/<getTweetId>`, 못 얻으면 null)을 구한다.
+- 주소가 있으면 `preventDefault`·`stopPropagation` 후 `navigator.clipboard.writeText`, 결과 토스트('링크를 복사했어요.' / '링크를 복사하지 못했어요.'). 주소가 없으면 브라우저 기본 메뉴를 그대로 둔다.
+- 재게시는 원 게시물 링크(X '링크 복사'와 같음). 가상 스크롤 재렌더와 무관하게 버튼마다 리스너를 붙이지 않는다. 정리 시 리스너만 제거.
 
 ## 메타데이터
 `userscript.meta.ts`: `match` x.com·twitter.com, `'run-at': 'document-start'`, `connect: ['pbs.twimg.com', 'video.twimg.com']`.

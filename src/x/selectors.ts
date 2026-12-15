@@ -16,6 +16,8 @@ export const SEL = {
   actionBar: '[role="group"]',
   /** 액션 바 안의 버튼 래퍼(reply/retweet/like/bookmark/share) */
   engagement: '[data-engagement-action]',
+  /** 액션 바의 공유 버튼(button 자체, 왼쪽 클릭은 X 공유 메뉴) */
+  shareButton: '[role="group"] button[data-engagement-action="share"]',
 } as const;
 
 /** 구 경로 /i/api/graphql/<id>/<Op> 와 신 경로 api.x.com/graphql/<id>/<Op> 모두 */
