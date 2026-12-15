@@ -422,7 +422,16 @@ export function openSettingsPanel(features: Feature[], featureId?: string): void
       close();
     }
   };
+  // 열려 있는 동안 페이지 스크롤을 막는다. 스크롤바 자리는 남겨 레이아웃이 밀리지 않게 한다.
+  const html = document.documentElement;
+  const prevOverflow = html.style.overflow;
+  const prevGutter = html.style.scrollbarGutter;
+  html.style.overflow = 'hidden';
+  html.style.scrollbarGutter = 'stable';
+
   function close(): void {
+    html.style.overflow = prevOverflow;
+    html.style.scrollbarGutter = prevGutter;
     document.removeEventListener('keydown', onKey, true);
     unsubscribe();
     overlay.remove();
