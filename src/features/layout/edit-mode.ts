@@ -25,7 +25,6 @@ const TARGETS: Target[] = [
   { key: 'hideRight', selector: S.aside },
   { key: 'hideAds', selector: S.adCell },
   { key: 'hideWhoToFollow', selector: S.whoToFollowCell },
-  { key: 'hideForYou', selector: S.forYouTab },
 ];
 
 /** 폭 단계: 값('' = 기본 600px) ↔ px */
@@ -79,7 +78,6 @@ export function startEditMode(opts: EditModeOptions): () => void {
     'hideRight',
     'hideAds',
     'hideWhoToFollow',
-    'hideForYou',
     ...ASIDE_ITEMS.map((a) => `aside.${a.id}`),
     ...NAV_ITEMS.map((n) => `nav.${n.id}`),
   ];

@@ -9,7 +9,6 @@ export const ATTR = {
   hideNav: 'data-y-layout-hide-nav',
   hideAds: 'data-y-layout-hide-ads',
   hideWhoToFollow: 'data-y-layout-hide-wtf',
-  hideForYou: 'data-y-layout-hide-foryou',
   /** 화면 편집 모드 중에만 붙는다. 있으면 숨김 규칙이 꺼진다 */
   editing: 'data-y-layout-editing',
 } as const;
@@ -26,7 +25,6 @@ export function layoutAttrs(state: LayoutState): Record<string, string | null> {
     [ATTR.hideNav]: nav.length ? nav.join(' ') : null,
     [ATTR.hideAds]: state.hideAds ? '' : null,
     [ATTR.hideWhoToFollow]: state.hideWhoToFollow ? '' : null,
-    [ATTR.hideForYou]: state.hideForYou ? '' : null,
   };
 }
 
@@ -91,7 +89,6 @@ export function buildLayoutCss(): string {
   rules.push(
     `html[${ATTR.hideAds}]${ne} ${S.adCell}{${COLLAPSE}}`,
     `html[${ATTR.hideWhoToFollow}]${ne} ${S.whoToFollowCell}{${COLLAPSE}}`,
-    `html[${ATTR.hideForYou}]${ne} ${S.forYouTab}{display:none !important}`,
   );
 
   // 편집 모드: 숨김 대상은 지우지 않고 반투명 + 빨간 빗금으로 표시, 대상 위에서는 손가락 커서
@@ -102,7 +99,6 @@ export function buildLayoutCss(): string {
     S.aside,
     S.adCell,
     S.whoToFollowCell,
-    S.forYouTab,
     ...ASIDE_ITEMS.map((a) => a.selector),
     ...NAV_ITEMS.map((n) => S.navLink(n.href)),
   ];
@@ -110,7 +106,6 @@ export function buildLayoutCss(): string {
     `${ed}[${ATTR.hideRight}] ${S.aside}{${mark}}`,
     `${ed}[${ATTR.hideAds}] ${S.adCell}{${mark}}`,
     `${ed}[${ATTR.hideWhoToFollow}] ${S.whoToFollowCell}{${mark}}`,
-    `${ed}[${ATTR.hideForYou}] ${S.forYouTab}{${mark}}`,
   );
   for (const a of ASIDE_ITEMS) rules.push(`${ed}[${ATTR.hideAside}~="${a.id}"] ${a.selector}{${mark}}`);
   for (const n of NAV_ITEMS) rules.push(`${ed}[${ATTR.hideNav}~="${n.id}"] ${S.navLink(n.href)}{${mark}}`);

@@ -2,7 +2,6 @@ import { defineFeature } from '../../core/feature';
 import { addStyle } from '../../lib/style';
 import { buildLayoutCss, layoutAttrs } from './css';
 import { startEditMode } from './edit-mode';
-import { switchToFollowing } from './for-you';
 import { ASIDE_ITEMS, NAV_ITEMS, WIDTH_OPTIONS, type LayoutState } from './options';
 
 export default defineFeature({
@@ -14,8 +13,6 @@ export default defineFeature({
     const { storage } = ctx;
     const html = document.documentElement;
     const applied = new Set<string>();
-    let cancelSwitch: (() => void) | null = null;
-    let lastForYou = false;
     let stopEdit: (() => void) | null = null;
 
     const read = (key: string, fallback: unknown): unknown => storage.get<unknown>(key, fallback);
@@ -29,18 +26,7 @@ export default defineFeature({
         hideNav: NAV_ITEMS.filter((n) => read(`nav.${n.id}`, false) === true).map((n) => n.id),
         hideAds: read('hideAds', false) === true,
         hideWhoToFollow: read('hideWhoToFollow', false) === true,
-        hideForYou: read('hideForYou', false) === true,
       };
-    }
-
-    function inHome(): boolean {
-      return location.pathname === '/home';
-    }
-
-    function maybeSwitch(): void {
-      cancelSwitch?.();
-      cancelSwitch = null;
-      if (lastForYou && inHome()) cancelSwitch = switchToFollowing();
     }
 
     function apply(): void {
@@ -53,15 +39,6 @@ export default defineFeature({
           html.setAttribute(name, value);
           applied.add(name);
         }
-      }
-      // 켜는 순간에만 전환을 시도한다(이미 켜져 있던 상태에서 다른 옵션을 바꿀 때는 건드리지 않음)
-      // 편집 중에는 전환하지 않고, 편집이 끝날 때 한 번 시도한다
-      const turnedOn = s.hideForYou && !lastForYou && !stopEdit;
-      lastForYou = s.hideForYou;
-      if (turnedOn) maybeSwitch();
-      if (!s.hideForYou) {
-        cancelSwitch?.();
-        cancelSwitch = null;
       }
     }
 
@@ -80,7 +57,6 @@ export default defineFeature({
           apply,
           onDone: () => {
             stopEdit = null;
-            if (lastForYou && inHome()) maybeSwitch();
             ctx.events.emit('ui:open-settings', { featureId: 'layout' });
           },
         });
@@ -110,27 +86,12 @@ export default defineFeature({
       group: '피드',
       onChange,
     });
-    ctx.settings.toggle({
-      key: 'hideForYou',
-      label: '홈의 ‘추천’ 탭 숨기기',
-      default: false,
-      hint: '홈에서 팔로잉 탭으로 바꿔 엽니다',
-      group: '피드',
-      onChange,
-    });
 
     apply();
-    // 경로 진입당 한 번: 홈에 들어올 때마다 추천 탭이 선택돼 있으면 팔로잉으로 전환
-    const offRoute = ctx.events.on('x:route', ({ url, prev }) => {
-      if (lastForYou && url.pathname === '/home' && prev?.pathname !== '/home') maybeSwitch();
-    });
 
     return () => {
       stopEdit?.();
       stopEdit = null;
-      offRoute();
-      cancelSwitch?.();
-      cancelSwitch = null;
       style.remove();
       for (const name of applied) html.removeAttribute(name);
       applied.clear();

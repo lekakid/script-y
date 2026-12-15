@@ -59,5 +59,4 @@ export interface LayoutState {
   hideNav: string[];
   hideAds: boolean;
   hideWhoToFollow: boolean;
-  hideForYou: boolean;
 }

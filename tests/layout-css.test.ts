@@ -9,7 +9,6 @@ const base: LayoutState = {
   hideNav: [],
   hideAds: false,
   hideWhoToFollow: false,
-  hideForYou: false,
 };
 
 describe('layoutAttrs', () => {
@@ -22,11 +21,10 @@ describe('layoutAttrs', () => {
     expect(layoutAttrs({ ...base, width: '123' })['data-y-layout-width']).toBeNull();
   });
   it('불리언 속성은 빈 문자열', () => {
-    const a = layoutAttrs({ ...base, hideRight: true, hideAds: true, hideWhoToFollow: true, hideForYou: true });
+    const a = layoutAttrs({ ...base, hideRight: true, hideAds: true, hideWhoToFollow: true });
     expect(a['data-y-layout-hide-right']).toBe('');
     expect(a['data-y-layout-hide-ads']).toBe('');
     expect(a['data-y-layout-hide-wtf']).toBe('');
-    expect(a['data-y-layout-hide-foryou']).toBe('');
   });
   it('사이드바 블록은 공백 구분 id 목록(정의 순서, 모르는 id 제외, 비면 null)', () => {
     expect(layoutAttrs({ ...base, hideAside: ['related', 'wtf', 'bogus', 'search', 'trends'] })['data-y-layout-hide-aside']).toBe(
@@ -74,7 +72,6 @@ describe('buildLayoutCss', () => {
     const ne = ':not([data-y-layout-editing])';
     expect(css).toContain(`html[data-y-layout-hide-ads]${ne} `);
     expect(css).toContain(`html[data-y-layout-hide-wtf]${ne} `);
-    expect(css).toContain(`html[data-y-layout-hide-foryou]${ne} `);
     expect(css).toContain(`html[data-y-layout-hide-nav~="grok"]${ne} `);
     expect(css).toContain(`html[data-y-layout-hide-right]${ne} [data-app-frame] aside{display:none`);
     // 폭 규칙은 편집 중에도 적용

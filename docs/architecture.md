@@ -10,7 +10,7 @@ src/
 ├─ features/          # 기능 단위. 기능 폴더끼리 서로 import 금지
 │  ├─ index.ts        # 기능 레지스트리 배열
 │  ├─ downloader/
-│  └─ layout/         # 화면 폭·메뉴·피드 숨김(css.ts, options.ts, for-you.ts)
+│  └─ layout/         # 화면 폭·메뉴·피드 숨김(css.ts, options.ts, edit-mode.ts)
 ├─ core/              # 기능 시스템: feature, registry, events, settings
 ├─ x/                 # X 사이트 지식: 후킹, 옵저버, 라우터, 셀렉터, 트윗 DOM
 ├─ lib/               # 사이트 무관 유틸: storage, menu, style, toast, log
@@ -244,23 +244,20 @@ export function downloadTweet(t: TweetMedia, template: string, onProgress?: (don
 | `data-y-layout-hide-nav` | 공백 구분 메뉴 id 목록 | 해당 왼쪽 메뉴 링크(`a[href]`) 숨김 |
 | `data-y-layout-hide-ads` | (값 없음) | 광고 셀 숨김 |
 | `data-y-layout-hide-wtf` | (값 없음) | 타임라인의 팔로우 추천 셀 숨김 |
-| `data-y-layout-hide-foryou` | (값 없음) | 홈의 '추천' 탭 숨김 |
 
 - 셀 숨김은 `display:none`·`height:0`이 아니라 `height:1px; overflow:hidden; visibility:hidden`(li에 적용)이다. 타임라인이 가상 스크롤(li가 absolute + translateY)이라 display:none/height:0이면 크기를 다시 재지 않아 빈 공간이 남고, 1px이면 재측정되어 빈자리가 사라진다.
-- 설정 저장 키(ctx.storage): `width`(select), `hideRight`, `aside.<id>`, `nav.<id>`, `hideAds`, `hideWhoToFollow`, `hideForYou`(toggle).
+- 설정 저장 키(ctx.storage): `width`(select), `hideRight`, `aside.<id>`, `nav.<id>`, `hideAds`, `hideWhoToFollow`(toggle).
 - 설정 패널: 맨 위 강조 액션 '편집 시작'(closePanel), 폭은 segmented, 메뉴 토글은 라벨이 메뉴 이름뿐인 grid(그룹 '왼쪽 메뉴에서 숨기기').
 
 ### 화면 편집 모드 (`edit-mode.ts`)
 `startEditMode(opts): () => void` — 실제 x.com 화면에서 숨길 요소를 눌러 고르고 타임라인 폭을 끌어서 정한다. 반환값은 즉시 종료(정리) 함수.
 - 시작하면 `<html>`에 `data-y-layout-editing`을 붙인다. 편집 중에는 숨김 규칙이 꺼지고(`:not([data-y-layout-editing])`), 숨긴 대상은 반투명 + 빨간 빗금으로 보인다. 셀도 1px로 접지 않는다.
-- 대상 ↔ 설정 키: `nav.<id>` ↔ `navLink(href)`, `aside.<id>` ↔ 블록 셀렉터(전체 aside보다 우선: 블록 위는 그 블록만, 블록 사이 빈 곳은 사이드바 전체), `hideRight` ↔ `aside`, `hideAds` ↔ `adCell`, `hideWhoToFollow` ↔ `whoToFollowCell`, `hideForYou` ↔ `forYouTab`. 대상을 누르면 그 값을 뒤집어 저장하고 즉시 반영한다.
+- 대상 ↔ 설정 키: `nav.<id>` ↔ `navLink(href)`, `aside.<id>` ↔ 블록 셀렉터(전체 aside보다 우선: 블록 위는 그 블록만, 블록 사이 빈 곳은 사이드바 전체), `hideRight` ↔ `aside`, `hideAds` ↔ `adCell`, `hideWhoToFollow` ↔ `whoToFollowCell`. 대상을 누르면 그 값을 뒤집어 저장하고 즉시 반영한다.
 - 문서 캡처 단계에서 click·pointerdown·mousedown·auxclick을 막아 x.com의 원래 동작(링크 이동 등)을 막는다. Y UI(`#y-root`) 안의 이벤트는 건드리지 않는다.
 - 올려 둔 대상 표시, 폭 손잡이, 아래쪽 막대('변경 n개' · 되돌리기 · 완료)는 `getRoot()` shadow 안의 고정 레이어에 그린다(x.com DOM에 요소를 넣지 않음). 위치는 스크롤·resize에 rAF로 따라간다.
 - 폭 손잡이: `main` 오른쪽 끝. 끌면 가장 가까운 WIDTH_OPTIONS 단계로 붙고, 1000px 단계를 충분히 넘기면 `max`.
 - 되돌리기: 편집 시작 때의 값으로 복원. 완료·Esc: 종료 후 `ui:open-settings { featureId: 'layout' }`.
-- 편집 중 `hideForYou`를 켜도 팔로잉 전환은 하지 않고, 완료 시 켜진 상태면 한 번 시도한다.
 - 기능 정리(stop)·HMR 때 편집 모드도 종료한다(이때는 설정을 다시 열지 않음).
-- for-you 전환(`for-you.ts`): `hideForYou`가 켜져 있고 경로가 `/home`이면(옵션을 켜는 순간, 그리고 `x:route`로 홈에 진입할 때마다) 탭이 나타날 때까지 최대 10초 MutationObserver + 짧은 폴링으로 기다렸다가, for-you 탭이 `aria-selected="true"`이고 following 탭이 있으면 following 탭을 `.click()` 한다. 진입당 한 번만 시도하고 이후 사용자가 직접 탭을 바꾸는 것은 막지 않는다. setup에서는 DOM에 접근하지 않는다.
 
 ## 메타데이터
 `userscript.meta.ts`: `match` x.com·twitter.com, `'run-at': 'document-start'`, `connect: ['pbs.twimg.com', 'video.twimg.com']`.

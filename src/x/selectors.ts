@@ -48,7 +48,4 @@ export const SEL_LAYOUT = {
   adCell: 'main ul > li[data-index]:has([role="article"]):is(:has([id$="-promoted"]), :not(:has(a[id$="-time"])))',
   /** 팔로우 추천 셀: h2가 있고 article이 없다 */
   whoToFollowCell: 'main ul > li[data-index]:has(h2):not(:has([role="article"]))',
-  /** 홈 탭 */
-  forYouTab: '[role="tab"][data-pinned-timeline="for-you"]',
-  followingTab: '[role="tab"][data-pinned-timeline="following"]',
 } as const;
