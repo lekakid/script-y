@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { buildLayoutCss, layoutAttrs } from '../src/features/layout/css';
+import { NAV_ITEMS, type LayoutState } from '../src/features/layout/options';
+
+const base: LayoutState = {
+  width: '',
+  hideRight: false,
+  hideNav: [],
+  hideAds: false,
+  hideWhoToFollow: false,
+  hideForYou: false,
+};
+
+describe('layoutAttrs', () => {
+  it('기본 상태는 모든 속성이 null', () => {
+    expect(Object.values(layoutAttrs(base)).every((v) => v === null)).toBe(true);
+  });
+  it('폭: 유효한 값만 속성으로', () => {
+    expect(layoutAttrs({ ...base, width: '800' })['data-y-layout-width']).toBe('800');
+    expect(layoutAttrs({ ...base, width: 'max' })['data-y-layout-width']).toBe('max');
+    expect(layoutAttrs({ ...base, width: '123' })['data-y-layout-width']).toBeNull();
+  });
+  it('불리언 속성은 빈 문자열', () => {
+    const a = layoutAttrs({ ...base, hideRight: true, hideAds: true, hideWhoToFollow: true, hideForYou: true });
+    expect(a['data-y-layout-hide-right']).toBe('');
+    expect(a['data-y-layout-hide-ads']).toBe('');
+    expect(a['data-y-layout-hide-wtf']).toBe('');
+    expect(a['data-y-layout-hide-foryou']).toBe('');
+  });
+  it('메뉴는 공백 구분 id 목록(정의 순서, 모르는 id 제외)', () => {
+    expect(layoutAttrs({ ...base, hideNav: ['grok', 'bogus', 'explore'] })['data-y-layout-hide-nav']).toBe('explore grok');
+  });
+});
+
+describe('buildLayoutCss', () => {
+  const css = buildLayoutCss();
+  it('모든 메뉴 href와 id가 들어 있다', () => {
+    for (const n of NAV_ITEMS) {
+      expect(css).toContain(`a[href="${n.href}"]`);
+      expect(css).toContain(`~="${n.id}"`);
+    }
+  });
+  it('모든 폭 값이 들어 있다', () => {
+    for (const px of ['700', '800', '900', '1000']) expect(css).toContain(`[data-y-layout-width="${px}"]{--y-w:${px}px}`);
+    expect(css).toContain('[data-y-layout-width="max"]');
+  });
+  it('프레임 폭은 가운데 열 + 기본 나머지 폭(양쪽 열이 붙은 채 가운데 정렬)', () => {
+    for (const extra of [424, 72, 680, 256]) expect(css).toContain(`max-width:calc(var(--y-w) + ${extra}px)`);
+    expect(css).toContain('[data-y-layout-hide-right]:not([data-y-layout-width]){--y-w:600px}');
+    expect(css).not.toContain('justify-content:center');
+  });
+  it('셀 숨김은 1px 방식(display:none 아님)', () => {
+    expect(css).toContain('height:1px !important');
+    expect(css).toContain('[id$="-promoted"]');
+  });
+});

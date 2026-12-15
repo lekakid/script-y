@@ -20,3 +20,25 @@ export const SEL = {
 
 /** 구 경로 /i/api/graphql/<id>/<Op> 와 신 경로 api.x.com/graphql/<id>/<Op> 모두 */
 export const GRAPHQL_PATH_RE = /\/graphql\/[^/?#]+\/([^/?#]+)/;
+
+/** layout 기능이 쓰는 레이아웃 셀렉터(2026-12 새 프론트엔드, Tailwind 기반) */
+export const SEL_LAYOUT = {
+  /** 앱 프레임. CSS 변수 --x-main-column-width, --x-timeline-max-width 로 폭이 정해진다 */
+  appFrame: '[data-app-frame]',
+  /** 가운데 열 */
+  main: '[data-app-frame] main',
+  /** 가운데 열의 부모(lg 이상에서 grid). 오른쪽 사이드바는 같은 부모의 aside */
+  columns: '[data-app-frame] div:has(> main)',
+  aside: '[data-app-frame] aside',
+  /** 왼쪽 메뉴 영역. 항목은 aria-label이 언어마다 달라 href로 고른다 */
+  navLink: (href: string) => `[data-app-frame-nav] nav a[href="${href}"]`,
+  /** 가상 스크롤 타임라인 셀(position:absolute + translateY) */
+  cell: 'main ul > li[data-index]',
+  /** 광고 셀: article이 있고, promoted 표시가 있거나 작성 시각 링크가 없다 */
+  adCell: 'main ul > li[data-index]:has([role="article"]):is(:has([id$="-promoted"]), :not(:has(a[id$="-time"])))',
+  /** 팔로우 추천 셀: h2가 있고 article이 없다 */
+  whoToFollowCell: 'main ul > li[data-index]:has(h2):not(:has([role="article"]))',
+  /** 홈 탭 */
+  forYouTab: '[role="tab"][data-pinned-timeline="for-you"]',
+  followingTab: '[role="tab"][data-pinned-timeline="following"]',
+} as const;

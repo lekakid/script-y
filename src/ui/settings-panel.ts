@@ -3,14 +3,20 @@ import { isFeatureEnabled, setFeatureEnabled } from '../core/registry';
 import {
   getSettingsSections,
   onSettingsChange,
+  readSelect,
   readText,
+  readToggle,
+  writeSelect,
   writeText,
+  writeToggle,
   type SettingsItem,
 } from '../core/settings';
 import { toast } from '../lib/toast';
 import { getRoot, refreshTheme } from './root';
 
 type TextItem = Extract<SettingsItem, { kind: 'text' }>;
+type ToggleItem = Extract<SettingsItem, { kind: 'toggle' }>;
+type SelectItem = Extract<SettingsItem, { kind: 'select' }>;
 type ActionItem = Extract<SettingsItem, { kind: 'action' }>;
 
 let current: { close(): void } | null = null;
@@ -90,6 +96,40 @@ function renderText(item: TextItem): HTMLElement {
     }
   });
   reset.addEventListener('click', () => save(item.default));
+  return box;
+}
+
+function renderToggle(item: ToggleItem): HTMLElement {
+  const box = el('div');
+  box.append(
+    toggleRow(item.label, readToggle(item), (v) => {
+      writeToggle(item, v);
+    }),
+  );
+  if (item.hint) box.append(el('p', 'y-sub', item.hint));
+  return box;
+}
+
+let selectSeq = 0;
+
+function renderSelect(item: SelectItem): HTMLElement {
+  const box = el('div', 'y-field');
+  const id = `y-select-${selectSeq++}`;
+  const label = el('label', 'y-label', item.label);
+  label.htmlFor = id;
+  const select = el('select', 'y-input');
+  select.id = id;
+  for (const o of item.options) {
+    const opt = el('option', undefined, o.label);
+    opt.value = o.value;
+    select.append(opt);
+  }
+  select.value = readSelect(item);
+  select.addEventListener('change', () => {
+    select.value = writeSelect(item, select.value);
+  });
+  box.append(label, select);
+  if (item.hint) box.append(el('p', 'y-sub', item.hint));
   return box;
 }
 
@@ -189,12 +229,24 @@ export function openSettingsPanel(features: Feature[]): void {
   const renderSections = () => {
     // 입력 중이면 입력 내용을 잃지 않도록 다시 그리지 않는다
     const active = (dynamic.getRootNode() as ShadowRoot).activeElement;
-    if (active && dynamic.contains(active) && active instanceof HTMLInputElement) return;
+    if (active && dynamic.contains(active) && (active instanceof HTMLInputElement || active instanceof HTMLSelectElement)) return;
     dynamic.replaceChildren();
     for (const s of getSettingsSections()) {
       dynamic.append(el('h3', 'y-h', s.featureName));
+      let prevGroup: string | undefined;
       for (const item of s.items) {
-        dynamic.append(item.kind === 'text' ? renderText(item) : renderAction(item));
+        const group = item.kind === 'toggle' || item.kind === 'select' ? item.group : undefined;
+        if (group && group !== prevGroup) dynamic.append(el('h4', 'y-h', group));
+        prevGroup = group;
+        dynamic.append(
+          item.kind === 'text'
+            ? renderText(item)
+            : item.kind === 'toggle'
+              ? renderToggle(item)
+              : item.kind === 'select'
+                ? renderSelect(item)
+                : renderAction(item),
+        );
       }
     }
   };

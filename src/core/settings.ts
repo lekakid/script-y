@@ -30,8 +30,34 @@ export interface ActionSettingOptions {
   run: () => void | Promise<void>;
 }
 
+export interface ToggleSettingOptions {
+  /** ctx.storage 키 */
+  key: string;
+  label: string;
+  default: boolean;
+  hint?: string;
+  /** 같은 섹션 안에서 항목을 묶는 소제목. 직전 항목과 group이 다르면 패널이 소제목을 그린다. */
+  group?: string;
+  /** 저장 직후 호출 */
+  onChange?: (value: boolean) => void;
+}
+
+export interface SelectSettingOptions {
+  /** ctx.storage 키 */
+  key: string;
+  label: string;
+  default: string;
+  options: { value: string; label: string }[];
+  hint?: string;
+  group?: string;
+  /** 저장 직후 호출 */
+  onChange?: (value: string) => void;
+}
+
 export type SettingsItem =
   | ({ kind: 'text'; storage: ScopedStorage } & TextSettingOptions)
+  | ({ kind: 'toggle'; storage: ScopedStorage } & ToggleSettingOptions)
+  | ({ kind: 'select'; storage: ScopedStorage } & SelectSettingOptions)
   | ({ kind: 'action' } & ActionSettingOptions);
 
 export interface SettingsSection {
@@ -43,6 +69,8 @@ export interface SettingsSection {
 export interface SettingsApi {
   text(opts: TextSettingOptions): void;
   action(opts: ActionSettingOptions): void;
+  toggle(opts: ToggleSettingOptions): void;
+  select(opts: SelectSettingOptions): void;
 }
 
 const sections = new Map<string, SettingsSection>();
@@ -75,6 +103,14 @@ export function createSettings(
       section.items.push({ kind: 'action', ...opts });
       notify();
     },
+    toggle(opts) {
+      section.items.push({ kind: 'toggle', storage, ...opts });
+      notify();
+    },
+    select(opts) {
+      section.items.push({ kind: 'select', storage, ...opts });
+      notify();
+    },
   };
   return {
     api,
@@ -105,6 +141,33 @@ export function readText(item: Extract<SettingsItem, { kind: 'text' }>): string 
 /** text 항목 저장(공백이면 default 저장) 후 onChange */
 export function writeText(item: Extract<SettingsItem, { kind: 'text' }>, value: string): string {
   const next = value.trim() ? value : item.default;
+  item.storage.set(item.key, next);
+  item.onChange?.(next);
+  return next;
+}
+
+/** toggle 항목의 현재 값(저장값이 boolean이 아니면 default) */
+export function readToggle(item: Extract<SettingsItem, { kind: 'toggle' }>): boolean {
+  const v = item.storage.get<boolean>(item.key, item.default);
+  return typeof v === 'boolean' ? v : item.default;
+}
+
+/** toggle 항목 저장 후 onChange */
+export function writeToggle(item: Extract<SettingsItem, { kind: 'toggle' }>, value: boolean): boolean {
+  item.storage.set(item.key, value);
+  item.onChange?.(value);
+  return value;
+}
+
+/** select 항목의 현재 값(저장값이 options에 없으면 default) */
+export function readSelect(item: Extract<SettingsItem, { kind: 'select' }>): string {
+  const v = item.storage.get<string>(item.key, item.default);
+  return typeof v === 'string' && item.options.some((o) => o.value === v) ? v : item.default;
+}
+
+/** select 항목 저장(options에 없으면 default 저장) 후 onChange */
+export function writeSelect(item: Extract<SettingsItem, { kind: 'select' }>, value: string): string {
+  const next = item.options.some((o) => o.value === value) ? value : item.default;
   item.storage.set(item.key, next);
   item.onChange?.(next);
   return next;

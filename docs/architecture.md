@@ -9,7 +9,8 @@ src/
 ├─ main.ts            # 부트스트랩
 ├─ features/          # 기능 단위. 기능 폴더끼리 서로 import 금지
 │  ├─ index.ts        # 기능 레지스트리 배열
-│  └─ downloader/
+│  ├─ downloader/
+│  └─ layout/         # 화면 폭·메뉴·피드 숨김(css.ts, options.ts, for-you.ts)
 ├─ core/              # 기능 시스템: feature, registry, events, settings
 ├─ x/                 # X 사이트 지식: 후킹, 옵저버, 라우터, 셀렉터, 트윗 DOM
 ├─ lib/               # 사이트 무관 유틸: storage, menu, style, toast, log
@@ -66,13 +67,21 @@ export function defineFeature(feature: Feature): Feature;
 // 기능별 설정 섹션 레지스트리. 기능은 setup에서 ctx.settings로 항목을 등록하고, 설정 패널이 읽어 그린다. 기능이 정리되면 섹션도 사라진다.
 export interface TextSettingOptions { key: string; label: string; default: string; hint?: string; preview?: (value: string) => string; onChange?: (value: string) => void; }
 export interface ActionSettingOptions { label: string; confirm?: string; badge?: () => string; tone?: 'default' | 'danger'; run: () => void | Promise<void>; }
-export interface SettingsApi { text(opts: TextSettingOptions): void; action(opts: ActionSettingOptions): void; }
+export interface ToggleSettingOptions { key: string; label: string; default: boolean; hint?: string; group?: string; onChange?: (value: boolean) => void; }
+export interface SelectSettingOptions { key: string; label: string; default: string; options: { value: string; label: string }[]; hint?: string; group?: string; onChange?: (value: string) => void; }
+export interface SettingsApi { text(opts: TextSettingOptions): void; action(opts: ActionSettingOptions): void; toggle(opts: ToggleSettingOptions): void; select(opts: SelectSettingOptions): void; }
+// group: 같은 섹션 안에서 항목을 묶는 소제목. 패널은 직전 항목과 group이 다르고 group이 있으면 그 앞에 소제목을 그린다.
+// toggle/select는 바꾸는 즉시 저장하고 onChange를 부른다(저장 버튼 없음, 기능 켜기/끄기와 달리 새로고침 불필요).
 
 export function createSettings(featureId: string, featureName: string, storage: ScopedStorage): { api: SettingsApi; dispose(): void }; // registry 전용
 export function getSettingsSections(): SettingsSection[];            // 항목이 있는 섹션만, 등록 순서
 export function onSettingsChange(fn: () => void): () => void;        // 구독, 해제 함수 반환
 export function readText(item): string;                              // 현재 값(공백이면 default)
 export function writeText(item, value: string): string;             // 저장(공백이면 default) 후 onChange
+export function readToggle(item): boolean;                           // 저장값이 boolean이 아니면 default
+export function writeToggle(item, value: boolean): boolean;          // 저장 후 onChange
+export function readSelect(item): string;                            // 저장값이 options의 value가 아니면 default
+export function writeSelect(item, value: string): string;           // options에 없으면 default로 저장, 저장 후 onChange
 ```
 
 ### `src/core/registry.ts`
@@ -129,7 +138,8 @@ export function startRouter(): void;
 //   drainEarlyBuffer(): claimed=true로 넘겨받고 bus.emit('x:graphql')로 재생 후 배열을 비운다. 버퍼가 없으면(운영) 즉시 반환
 export function drainEarlyBuffer(): void;
 
-// selectors.ts — 모든 DOM 셀렉터 상수(SSR script는 셀렉터가 아니라 src 없는 script 전체를 보고 hasSsrData로 거른다)
+// selectors.ts — 모든 DOM 셀렉터 상수. SEL_LAYOUT은 layout 기능용(앱 프레임·가운데 열·aside·왼쪽 메뉴 링크(href 기준)·타임라인 셀·광고/팔로우 추천 셀·홈 탭)
+//   (SSR script는 셀렉터가 아니라 src 없는 script 전체를 보고 hasSsrData로 거른다)
 // tweet.ts
 export function getTweetId(article: HTMLElement): string | null;      // time을 감싼 a[href*="/status/"]
 export function getTweetAuthor(article: HTMLElement): string | null;  // screen_name (@ 없이)
@@ -213,6 +223,26 @@ export function downloadTweet(t: TweetMedia, template: string, onProgress?: (don
 //   done Set은 "실제로 받은 대상 트윗 ID"(본 또는 인용)만 메모리에 둔다(저장 안 함, 새로고침하면 비워짐).
 //   사용 가능한 대상이 모두 done이면 버튼 done. x:graphql로 캐시가 갱신되면 해당 트윗(본·인용 색인)의 버튼만 갱신. loading·error는 갱신이 덮지 않음
 ```
+
+## layout 기능 내부 계약 (`src/features/layout/`)
+
+`defineFeature({ id: 'layout', name: '레이아웃', defaultEnabled: true })`. 모든 항목의 기본값은 "변경 없음"이라 켜져 있어도 처음엔 화면이 그대로다.
+
+- 동작: setup에서 `addStyle(buildLayoutCss())`로 고정 CSS 한 벌을 넣고, 설정값에 따라 `<html>`(document-start에도 존재)의 data 속성만 바꾼다. 설정 `onChange`마다 속성을 갱신하므로 새로고침 없이 반영된다. 정리 시 style 요소·붙인 속성·구독·타이머·옵저버를 모두 제거한다.
+- `css.ts`: `buildLayoutCss(): string`, `layoutAttrs(state: LayoutState): Record<string, string | null>`(null이면 속성 제거). `options.ts`: `NAV_ITEMS`(메뉴 id·라벨·href), `WIDTH_OPTIONS`, `LayoutState`.
+
+| 속성 | 값 | 효과 |
+|---|---|---|
+| `data-y-layout-width` | `700`/`800`/`900`/`1000`/`max` (기본이면 없음) | 가운데 열 폭. 프레임 최대 폭을 `폭 + 기본 나머지 폭`(xl 680px, lg 424px)으로 맞춰 메뉴·가운데 열·사이드바가 붙은 채 가운데 정렬된다. max는 프레임 제한을 풀어 화면을 채우고 사이드바는 350px 고정 |
+| `data-y-layout-hide-right` | (값 없음) | 오른쪽 `aside` 숨김. 프레임 최대 폭은 `폭(없으면 600px) + 메뉴 폭`(xl 256px, lg 72px) |
+| `data-y-layout-hide-nav` | 공백 구분 메뉴 id 목록 | 해당 왼쪽 메뉴 링크(`a[href]`) 숨김 |
+| `data-y-layout-hide-ads` | (값 없음) | 광고 셀 숨김 |
+| `data-y-layout-hide-wtf` | (값 없음) | 타임라인의 팔로우 추천 셀 숨김 |
+| `data-y-layout-hide-foryou` | (값 없음) | 홈의 '추천' 탭 숨김 |
+
+- 셀 숨김은 `display:none`·`height:0`이 아니라 `height:1px; overflow:hidden; visibility:hidden`(li에 적용)이다. 타임라인이 가상 스크롤(li가 absolute + translateY)이라 display:none/height:0이면 크기를 다시 재지 않아 빈 공간이 남고, 1px이면 재측정되어 빈자리가 사라진다.
+- 설정 저장 키(ctx.storage): `width`(select), `hideRight`, `nav.<id>`, `hideAds`, `hideWhoToFollow`, `hideForYou`(toggle).
+- for-you 전환(`for-you.ts`): `hideForYou`가 켜져 있고 경로가 `/home`이면(옵션을 켜는 순간, 그리고 `x:route`로 홈에 진입할 때마다) 탭이 나타날 때까지 최대 10초 MutationObserver + 짧은 폴링으로 기다렸다가, for-you 탭이 `aria-selected="true"`이고 following 탭이 있으면 following 탭을 `.click()` 한다. 진입당 한 번만 시도하고 이후 사용자가 직접 탭을 바꾸는 것은 막지 않는다. setup에서는 DOM에 접근하지 않는다.
 
 ## 메타데이터
 `userscript.meta.ts`: `match` x.com·twitter.com, `'run-at': 'document-start'`, `connect: ['pbs.twimg.com', 'video.twimg.com']`.
