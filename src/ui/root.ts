@@ -1,11 +1,7 @@
-import { createStorage } from '../lib/storage';
-
 /**
  * 런처·패널이 함께 쓰는 Shadow DOM 호스트(#y-root).
  * X의 CSS와 서로 섞이지 않게 모든 UI를 이 shadow root 안에 그린다.
  */
-
-const ui = createStorage('ui');
 
 const CSS = `
 :host{all:initial}
@@ -16,7 +12,6 @@ font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--fg)}
 button{font:inherit;color:inherit}
 .y-launcher{position:fixed;left:16px;bottom:16px;z-index:2147483645;width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--fg);opacity:.75;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);transition:opacity .15s}
 .y-launcher:hover,.y-launcher:focus-visible{opacity:1}
-.y-launcher[hidden]{display:none}
 .y-launcher svg{width:20px;height:20px}
 @media (max-width:499px){.y-launcher{bottom:calc(72px + env(safe-area-inset-bottom,0px));left:12px}}
 .y-overlay{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)}
@@ -90,17 +85,4 @@ export function getRoot(): HTMLElement | null {
     themeObserver.observe(document.body, { attributes: true, attributeFilter: ['style', 'class'] });
   }
   return wrap;
-}
-
-// 런처 표시 여부
-const visListeners = new Set<(v: boolean) => void>();
-export function isLauncherVisible(): boolean {
-  return ui.get<boolean>('launcher.visible', true) !== false;
-}
-export function setLauncherVisible(v: boolean): void {
-  ui.set('launcher.visible', v);
-  visListeners.forEach((fn) => fn(v));
-}
-export function onLauncherVisibility(fn: (v: boolean) => void): void {
-  visListeners.add(fn);
 }

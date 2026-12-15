@@ -1,5 +1,5 @@
 import type { Feature } from '../core/feature';
-import { getRoot, isLauncherVisible, onLauncherVisibility, refreshTheme } from './root';
+import { getRoot, refreshTheme } from './root';
 import { openSettingsPanel } from './settings-panel';
 
 const GEAR =
@@ -28,12 +28,8 @@ export function mountLauncher(features: Feature[]): void {
   btn.setAttribute('aria-label', 'Y 설정');
   btn.title = 'Y 설정';
   btn.innerHTML = GEAR;
-  btn.hidden = !isLauncherVisible();
   btn.addEventListener('click', () => openSettingsPanel(features));
   root.append(btn);
 
-  onLauncherVisibility((v) => {
-    btn.hidden = !v;
-  });
   refreshTheme();
 }

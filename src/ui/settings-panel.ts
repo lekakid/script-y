@@ -8,7 +8,7 @@ import {
   type SettingsItem,
 } from '../core/settings';
 import { toast } from '../lib/toast';
-import { getRoot, isLauncherVisible, refreshTheme, setLauncherVisible } from './root';
+import { getRoot, refreshTheme } from './root';
 
 type TextItem = Extract<SettingsItem, { kind: 'text' }>;
 type ActionItem = Extract<SettingsItem, { kind: 'action' }>;
@@ -177,13 +177,6 @@ export function openSettingsPanel(features: Feature[]): void {
     );
   }
   panel.append(hint);
-
-  // 섹션 2: 화면
-  panel.append(el('h3', 'y-h', '화면'));
-  panel.append(toggleRow('설정 버튼 표시', isLauncherVisible(), setLauncherVisible));
-  panel.append(
-    el('p', 'y-note', '숨겨도 Tampermonkey 메뉴의 "[Y] 설정 열기"로 다시 열 수 있어요.'),
-  );
 
   // 기능별 설정 섹션
   const dynamic = el('div');

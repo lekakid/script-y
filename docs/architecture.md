@@ -94,7 +94,7 @@ export function createStorage(namespace: string): ScopedStorage;
 export interface Logger { debug(...a: unknown[]): void; info(...a: unknown[]): void; warn(...a: unknown[]): void; error(...a: unknown[]): void; }
 export function createLogger(scope: string): Logger;
 
-// menu.ts — GM_registerMenuCommand, 라벨 앞에 `[<scope>] `. main에서 `[Y] 설정 열기` 한 개만 등록(런처를 숨겼을 때 비상 진입로)
+// menu.ts — GM_registerMenuCommand, 라벨 앞에 `[<scope>] `. main에서 `[Y] 설정 열기` 한 개만 등록(런처가 보이지 않을 때의 비상 진입로)
 export interface MenuApi { register(label: string, fn: () => void): void; }
 export function createMenu(scope: string): MenuApi;
 
@@ -133,10 +133,10 @@ export function getActionBar(article: HTMLElement): HTMLElement | null; // [role
 // action-bar-slot.ts — 같은 article에 같은 id 버튼은 한 번만. order 오름차순으로 액션 바 끝쪽에 배치
 export function addActionButton(article: HTMLElement, opts: { id: string; order: number; render: () => HTMLElement }): HTMLElement | null;
 
-// launcher.ts — 왼쪽 아래 고정 버튼, Shadow DOM, X 테마 추종. 설정 `ui.launcher.visible`로 숨김. 누르면 openSettingsPanel
+// launcher.ts — 왼쪽 아래 고정 버튼, Shadow DOM, X 테마 추종, 항상 표시. 누르면 openSettingsPanel
 export function mountLauncher(features: Feature[]): void;
 
-// settings-panel.ts — 기능 토글(setFeatureEnabled) + 화면 설정 + 기능별 섹션(getSettingsSections), "새로고침 후 반영" 안내
+// settings-panel.ts — 기능 토글(setFeatureEnabled) + 기능별 섹션(getSettingsSections), "새로고침 후 반영" 안내
 export function openSettingsPanel(features: Feature[]): void;
 ```
 
