@@ -21,6 +21,14 @@ export const SEL = {
 /** 구 경로 /i/api/graphql/<id>/<Op> 와 신 경로 api.x.com/graphql/<id>/<Op> 모두 */
 export const GRAPHQL_PATH_RE = /\/graphql\/[^/?#]+\/([^/?#]+)/;
 
+/** 미디어 보기 화면(/<user>/status/<id>/photo|video/<n> 모달). aria-label은 언어마다 달라 쓰지 않는다 */
+export const SEL_MEDIA_VIEWER = {
+  /** 모달 표면 */
+  surface: '[role="dialog"][data-slot="xds-modal-surface"]',
+  /** 오른쪽 위 툴바: 오른쪽 칸을 접고 펴는 » 버튼을 감싼 div(클래스 기반) */
+  toolbar: '[data-slot="xds-modal-surface"] div.absolute.end-0.top-0',
+} as const;
+
 /** layout 기능이 쓰는 레이아웃 셀렉터(2026-12 새 프론트엔드, Tailwind 기반) */
 export const SEL_LAYOUT = {
   /** 앱 프레임. CSS 변수 --x-main-column-width, --x-timeline-max-width 로 폭이 정해진다 */

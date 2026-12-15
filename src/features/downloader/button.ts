@@ -7,6 +7,8 @@ export interface DownloadButton {
   setState(state: ButtonState, progress?: { done: number; total: number }): void;
   /** 옆의 X 액션 버튼(예: 공유) 클래스를 빌려 크기·색·호버를 X와 똑같이 맞춘다. */
   adopt(ref: HTMLElement): void;
+  /** 미디어 보기 모달용: 옆 버튼의 클래스만 빌리고 아이콘은 버튼에 직접 1em으로 넣는다(span 구조 없음). */
+  adoptPlain(ref: HTMLElement): void;
 }
 
 const ICONS: Record<ButtonState, string> = {
@@ -40,6 +42,7 @@ function ensureStyle(): void {
 .y-dl-btn:not(.y-dl-native){display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:9999px;background:transparent;color:rgb(102,102,102);padding:0;transition:background-color .15s,color .15s}
 .y-dl-btn:not(.y-dl-native):hover{background:rgba(29,155,240,.1);color:rgb(29,155,240)}
 .y-dl-btn svg{width:18.75px;height:18.75px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.y-dl-btn.y-dl-plain svg{width:1em;height:1em}
 .y-dl-btn[data-state="loading"]{color:rgb(29,155,240);cursor:progress}
 .y-dl-btn[data-state="loading"] svg{animation:y-dl-spin 1s linear infinite}
 .y-dl-btn[data-state="done"]{color:rgb(0,186,124)}
@@ -89,6 +92,13 @@ export function createDownloadButton(opts: { state: ButtonState; onClick: () => 
     setState((el.dataset.state as ButtonState | undefined) ?? 'idle');
   };
 
+  const adoptPlain: DownloadButton['adoptPlain'] = (ref) => {
+    if (!ref.className) return;
+    el.className = `${ref.className} y-dl-btn y-dl-native y-dl-plain`;
+    iconHost = el;
+    setState((el.dataset.state as ButtonState | undefined) ?? 'idle');
+  };
+
   setState(opts.state);
-  return { el, setState, adopt };
+  return { el, setState, adopt, adoptPlain };
 }

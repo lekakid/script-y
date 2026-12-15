@@ -1,6 +1,23 @@
-import { SEL } from './selectors';
+import { SEL, SEL_MEDIA_VIEWER } from './selectors';
 
 const STATUS_RE = /^\/([^/]+)\/status\/(\d+)(?:\/|$)/;
+const MEDIA_VIEWER_RE = /^\/([^/]+)\/status\/(\d+)\/(?:photo|video)\/\d+\/?$/;
+
+/** 경로가 미디어 보기 화면(/<user>/status/<id>/photo|video/<n>)이면 그 트윗의 id·screen_name. 아니면 null. */
+export function getMediaViewerTweet(pathname: string = location.pathname): { id: string; screenName: string } | null {
+  const m = pathname.match(MEDIA_VIEWER_RE);
+  return m ? { id: m[2], screenName: m[1] } : null;
+}
+
+/** 현재 URL이 미디어 보기 화면이면 그 트윗 ID. */
+export function getMediaViewerTweetId(): string | null {
+  return getMediaViewerTweet()?.id ?? null;
+}
+
+/** 요소가 미디어 보기 모달 안에 있는지. */
+export function isInMediaViewer(el: Element): boolean {
+  return !!el.closest(SEL_MEDIA_VIEWER.surface);
+}
 
 function inQuote(el: Element): boolean {
   return !!el.closest(SEL.quoteFrame);

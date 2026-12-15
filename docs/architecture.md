@@ -144,11 +144,15 @@ export function drainEarlyBuffer(): void;
 
 // selectors.ts — 모든 DOM 셀렉터 상수. SEL_LAYOUT은 layout 기능용(앱 프레임·가운데 열·aside·사이드바 블록(검색창·Premium·트렌드·팔로우 추천·연관된 사람)·왼쪽 메뉴 링크(href 기준)·게시물 액션 바 버튼(actionItem(action)·actionBookmark(display:contents span을 감싼 div)·actionGrok)·타임라인 셀·광고/팔로우 추천 셀·홈 탭)
 //   (SSR script는 셀렉터가 아니라 src 없는 script 전체를 보고 hasSsrData로 거른다)
+//   SEL_MEDIA_VIEWER — 미디어 보기 모달: surface(모달 표면), toolbar(오른쪽 위 » 버튼을 감싼 div, 클래스 기반)
 // tweet.ts
 export function getTweetId(article: HTMLElement): string | null;      // time을 감싼 a[href*="/status/"]
 export function getTweetAuthor(article: HTMLElement): string | null;  // screen_name (@ 없이)
 export function getQuotedTweet(article: HTMLElement): { id: string; screenName: string } | null; // 첫 인용 프레임(data-href, 없으면 프레임 안 status 링크). 없으면 null
 export function getActionBar(article: HTMLElement): HTMLElement | null; // [role="group"]
+export function getMediaViewerTweet(pathname?: string): { id: string; screenName: string } | null; // /<user>/status/<id>/(photo|video)/<n> 이면 id·screen_name(기본 location.pathname)
+export function getMediaViewerTweetId(): string | null; // 현재 URL 기준 getMediaViewerTweet(...).id
+export function isInMediaViewer(el: Element): boolean; // 미디어 보기 모달 안인지
 ```
 
 ### `src/ui/*`
@@ -230,11 +234,18 @@ export function downloadTweet(t: TweetMedia, template: string, opts?: DownloadOp
 //   바깥 pointerdown·Esc·스크롤·resize로 닫힘, 열릴 때 첫 항목 포커스
 // button.ts — 액션 바 버튼 렌더, 상태: idle / loading / done / error / disabled
 //   disabled: 흐리게, aria-disabled, 툴팁·aria-label "받을 미디어 없음", 클릭 무시. createDownloadButton({ state, onClick })
+//   adopt(ref): 액션 바 버튼 클래스·span 구조를 빌림 / adoptPlain(ref): 모달 툴바용, 클래스만 빌리고 아이콘은 버튼에 직접 1em으로
+// media-viewer.ts — startMediaViewer(events, host): () => void. 미디어 보기 URL(x:route + 시작 시 현재 URL)일 때만 body MutationObserver(rAF 묶음)를 켜서
+//   모달 오른쪽 위 툴바(SEL_MEDIA_VIEWER.toolbar)의 » 버튼 앞에 다운로드 버튼을 넣는다(툴바는 인라인 flex+gap 8px, 정리 시 복원). 같은 트윗 안 이동은 버튼 유지,
+//   툴바가 교체되면 다시 붙이고 URL을 벗어나면 버튼·감시 제거. host.attach({tweetId, screenName})가 버튼·Entry 등록을 맡는다(index.ts)
 // index.ts — defineFeature({ id: 'downloader', name: '미디어 다운로더', defaultEnabled: true, setup })
 //   setup에서 ctx.settings.text('template', 미리보기=previewFilename), toggle('zip'), select('zipPartial', 드롭다운)를 등록. 성공 토스트는 zip이면 `zip으로 다운로드 완료 (n개)`, partial 일부 실패면 `n개는 받지 못했어요.` 추가. prompt/confirm 미사용
 //   받기 대상은 본 트윗 / 인용 트윗(getQuotedTweet). 각각 "미디어 있음" = mediaStore 캐시 또는 hasMediaInDom.
 //   대상 0개 → 버튼 disabled(article을 MutationObserver로 지켜보다 활성화되면 해제), 1개 → 바로 받기,
 //   2개 → openTargetMenu로 선택("모두" 항목 없음). 인용 트윗은 자기 TweetMedia(자기 id·작성자)로 받아 파일명도 인용 트윗 기준
+//   Entry는 region()(연결 여부·감시 대상)·scope()(미디어 탐색 범위)·ownOnly·screenName·persistent를 가진다. 액션 바 버튼은 article, 모달 버튼은 왼쪽 미디어 칸(툴바의 부모)이 범위이고(오른쪽 칸 본문 article엔 미디어가 없고 모달 전체는 답글 미디어가 섞임)
+//   ownOnly라 인용 선택 메뉴 없이 URL의 status 트윗만 받는다. 같은 tweetId의 entries를 공유해 두 버튼의 상태가 일치한다.
+//   x:tweet에서 미디어 보기 모달 안 article이 현재 URL의 미디어 보기 id와 같으면 액션 바 버튼을 붙이지 않는다(답글은 그대로)
 //   done Set은 "실제로 받은 대상 트윗 ID"(본 또는 인용)만 메모리에 둔다(저장 안 함, 새로고침하면 비워짐).
 //   사용 가능한 대상이 모두 done이면 버튼 done. x:graphql로 캐시가 갱신되면 해당 트윗(본·인용 색인)의 버튼만 갱신. loading·error는 갱신이 덮지 않음
 ```

@@ -1,6 +1,7 @@
 import { defineFeature } from '../../core/feature';
 import { addActionButton, removeActionButtons } from '../../ui/action-bar-slot';
-import { getActionBar, getQuotedTweet, getTweetAuthor } from '../../x/tweet';
+import { SEL_MEDIA_VIEWER } from '../../x/selectors';
+import { getActionBar, getMediaViewerTweetId, getQuotedTweet, getTweetAuthor, isInMediaViewer } from '../../x/tweet';
 import { toast } from '../../lib/toast';
 import { createDownloadButton, removeButtonStyle, type ButtonState, type DownloadButton } from './button';
 import { parseGraphQL } from './parser';
@@ -10,6 +11,7 @@ import { downloadTweet } from './queue';
 import { DEFAULT_TEMPLATE } from './filename';
 import { getTemplate, getZipOptions, previewFilename } from './settings';
 import { closeTargetMenu, openTargetMenu } from './menu';
+import { startMediaViewer } from './media-viewer';
 
 /** 받기 대상: 본 트윗(own) 또는 인용 트윗(quote). id는 대상 트윗의 ID. */
 interface Target {
@@ -19,13 +21,26 @@ interface Target {
   available: boolean;
 }
 
-/** 버튼 하나(= article 하나)의 상태. busy는 진행 중(loading)·실패(error) 표시로, refresh가 덮지 않는다. */
+/**
+ * 버튼 하나의 상태. busy는 진행 중(loading)·실패(error) 표시로, refresh가 덮지 않는다.
+ * 액션 바 버튼은 article 하나가 범위, 미디어 보기 모달 버튼은 모달(본문 article이 있으면 그것)이 범위다.
+ */
 interface Entry {
   tweetId: string;
-  article: HTMLElement;
+  /** 연결 여부·감시 대상. 연결이 끊겼으면 null */
+  region: () => HTMLElement | null;
+  /** 미디어를 찾는 범위. region 안에서 더 좁힐 수 있다 */
+  scope: () => HTMLElement | null;
+  /** true면 인용 트윗을 대상에서 제외(미디어 보기 모달 버튼) */
+  ownOnly: boolean;
+  /** 알고 있으면 작성자 screen_name(없으면 DOM에서 얻는다) */
+  screenName: string | null;
+  /** true면 region이 잠시 끊겨도 목록에서 지우지 않는다(모달이 재렌더되는 경우) */
+  persistent: boolean;
   btn: DownloadButton;
   busy: 'loading' | 'error' | null;
   observer: MutationObserver | null;
+  observed: HTMLElement | null;
 }
 
 export default defineFeature({
@@ -41,14 +56,17 @@ export default defineFeature({
     const entries = new Map<string, Set<Entry>>();
     const quoteIndex = new Map<string, Set<string>>();
 
-    function targetsOf(article: HTMLElement, tweetId: string): Target[] {
+    function targetsOf(e: Entry): Target[] {
+      const article = e.scope();
+      if (!article) return [];
+      const tweetId = e.tweetId;
       const own: Target = {
         scope: 'own',
         id: tweetId,
-        screenName: getTweetAuthor(article),
+        screenName: e.screenName ?? getTweetAuthor(article),
         available: (mediaStore.get(tweetId)?.media.length ?? 0) > 0 || hasMediaInDom(article, 'own'),
       };
-      const q = getQuotedTweet(article);
+      const q = e.ownOnly ? null : getQuotedTweet(article);
       if (!q) return [own];
       const quote: Target = {
         scope: 'quote',
@@ -60,7 +78,9 @@ export default defineFeature({
     }
 
     function indexQuote(e: Entry): void {
-      const q = getQuotedTweet(e.article);
+      const article = e.scope();
+      if (!article || e.ownOnly) return;
+      const q = getQuotedTweet(article);
       if (!q) return;
       let set = quoteIndex.get(q.id);
       if (!set) quoteIndex.set(q.id, (set = new Set()));
@@ -68,7 +88,7 @@ export default defineFeature({
     }
 
     function stateOf(e: Entry): ButtonState {
-      const avail = targetsOf(e.article, e.tweetId).filter((t) => t.available);
+      const avail = targetsOf(e).filter((t) => t.available);
       if (avail.length === 0) return 'disabled';
       return avail.every((t) => done.has(t.id)) ? 'done' : 'idle';
     }
@@ -76,11 +96,16 @@ export default defineFeature({
     function unwatch(e: Entry): void {
       e.observer?.disconnect();
       e.observer = null;
+      e.observed = null;
     }
 
     /** 비활성인 동안 article을 지켜보다가(미디어가 늦게 렌더되는 경우) 활성화되면 해제한다. */
     function watch(e: Entry): void {
-      if (e.observer) return;
+      const root = e.region();
+      if (!root) return;
+      if (e.observer && e.observed === root) return;
+      e.observer?.disconnect();
+      e.observed = root;
       let scheduled = false;
       e.observer = new MutationObserver(() => {
         if (scheduled) return;
@@ -90,11 +115,11 @@ export default defineFeature({
           refresh(e);
         });
       });
-      e.observer.observe(e.article, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+      e.observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
     }
 
     function refresh(e: Entry): void {
-      if (!e.article.isConnected) {
+      if (!e.region()) {
         unwatch(e);
         return;
       }
@@ -114,9 +139,9 @@ export default defineFeature({
         const set = entries.get(owner);
         if (!set) continue;
         for (const e of [...set]) {
-          if (!e.article.isConnected) {
+          if (!e.region()) {
             unwatch(e);
-            set.delete(e);
+            if (!e.persistent) set.delete(e);
           } else refresh(e);
         }
       }
@@ -131,10 +156,10 @@ export default defineFeature({
 
     async function download(owner: Entry, target: Target): Promise<void> {
       const ownerId = owner.tweetId;
-      const { article } = owner;
+      const article = owner.scope();
       let t = mediaStore.get(target.id);
       let partial = false;
-      if (!t || t.media.length === 0) {
+      if ((!t || t.media.length === 0) && article) {
         // 캐시에 없으면 화면에 렌더된 사진·GIF로 마지막 수단 시도
         t = collectFromDom(article, target.scope, target.id, target.screenName) ?? undefined;
         partial = !!t && hasUnsupportedVideo(article, target.scope);
@@ -167,9 +192,10 @@ export default defineFeature({
       }
     }
 
-    function countOf(article: HTMLElement, target: Target): number | undefined {
+    function countOf(article: HTMLElement | null, target: Target): number | undefined {
       const cached = mediaStore.get(target.id)?.media.length;
       if (cached) return cached;
+      if (!article) return undefined;
       return collectFromDom(article, target.scope, target.id, target.screenName)?.media.length;
     }
 
@@ -179,7 +205,7 @@ export default defineFeature({
         setBusy(e.tweetId, null);
         refreshTweet(e.tweetId);
       }
-      const avail = targetsOf(e.article, e.tweetId).filter((t) => t.available);
+      const avail = targetsOf(e).filter((t) => t.available);
       if (avail.length === 0) {
         refresh(e);
         return;
@@ -189,7 +215,7 @@ export default defineFeature({
         return;
       }
       const label = (name: string, t: Target) => {
-        const n = countOf(e.article, t);
+        const n = countOf(e.scope(), t);
         return n ? `${name} 미디어 (${n}개)` : `${name} 미디어`;
       };
       openTargetMenu(
@@ -211,19 +237,46 @@ export default defineFeature({
       for (const id of ids) refreshTweet(id);
     });
 
+    function register(e: Entry): () => void {
+      let set = entries.get(e.tweetId);
+      if (!set) entries.set(e.tweetId, (set = new Set()));
+      set.add(e);
+      return () => {
+        unwatch(e);
+        entries.get(e.tweetId)?.delete(e);
+      };
+    }
+
+    // 미디어 보기 모달 버튼: 범위는 큰 미디어가 렌더되는 왼쪽 미디어 칸(툴바의 부모).
+    // 오른쪽 칸의 본문 article에는 미디어가 없고, 모달 전체는 답글 미디어까지 섞이므로 쓰지 않는다. 본문 트윗만 대상
+    const stopViewer = startMediaViewer(ctx.events, {
+      attach: ({ tweetId, screenName }) => {
+        const surface = () => document.querySelector<HTMLElement>(SEL_MEDIA_VIEWER.surface);
+        const body = (): HTMLElement | null =>
+          document.querySelector<HTMLElement>(SEL_MEDIA_VIEWER.toolbar)?.parentElement ?? null;
+        let e: Entry;
+        const btn = createDownloadButton({ state: 'idle', onClick: () => onClick(e) });
+        e = { tweetId, region: surface, scope: body, ownOnly: true, screenName, persistent: true, btn, busy: null, observer: null, observed: null };
+        const detach = register(e);
+        refresh(e);
+        return { btn, refresh: () => refresh(e), detach };
+      },
+    });
+
     const offTweet = ctx.events.on('x:tweet', ({ article, tweetId }) => {
+      // 미디어 보기 모달의 본문 게시물은 좁은 칸이라 액션 바 대신 모달 툴바 버튼을 쓴다
+      if (isInMediaViewer(article) && tweetId === getMediaViewerTweetId()) return;
       addActionButton(article, {
         id: 'downloader',
         order: 100,
         render: () => {
           let e: Entry;
           const btn = createDownloadButton({ state: 'idle', onClick: () => onClick(e) });
-          e = { tweetId, article, btn, busy: null, observer: null };
+          const region = () => (article.isConnected ? article : null);
+          e = { tweetId, region, scope: region, ownOnly: false, screenName: null, persistent: false, btn, busy: null, observer: null, observed: null };
           const ref = getActionBar(article)?.querySelector<HTMLElement>('button[data-engagement-action="share"]');
           if (ref) e.btn.adopt(ref);
-          let set = entries.get(tweetId);
-          if (!set) entries.set(tweetId, (set = new Set()));
-          set.add(e);
+          register(e);
           refresh(e);
           return e.btn.el;
         },
@@ -251,6 +304,7 @@ export default defineFeature({
     return () => {
       offGraphql();
       offTweet();
+      stopViewer();
       closeTargetMenu();
       for (const set of entries.values()) set.forEach(unwatch);
       removeActionButtons('downloader');
