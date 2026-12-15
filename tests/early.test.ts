@@ -57,4 +57,14 @@ describe('drainEarlyBuffer', () => {
     drainEarlyBuffer();
     expect(got).toEqual([]);
   });
+
+  it('넘겨받은 뒤 도착한 응답은 late로 이어서 발행한다', () => {
+    const buf: EarlyBuffer = { graphql: [], ssr: [], claimed: false };
+    window.__yEarly = buf;
+    drainEarlyBuffer();
+    expect(typeof buf.late).toBe('function');
+    buf.late?.('https://api.x.com/graphql/abc/HomeLatestTimelineQuery', '{"c":3}');
+    buf.late?.('https://api.x.com/graphql/abc/Broken', 'not json');
+    expect(got).toEqual([{ url: 'https://api.x.com/graphql/abc/HomeLatestTimelineQuery', operation: 'HomeLatestTimelineQuery', json: { c: 3 } }]);
+  });
 });

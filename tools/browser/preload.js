@@ -23,9 +23,11 @@
       return String(u);
     }
   };
+  // 넘겨받은 뒤에 도착한 응답(넘겨받기 전에 시작한 요청)은 본체 가로채기가 보지 못하므로 E.late로 넘긴다
   const push = (url, body) => {
-    if (E.claimed || typeof body !== 'string') return;
-    E.graphql.push({ url: abs(url), body });
+    if (typeof body !== 'string') return;
+    if (!E.claimed) E.graphql.push({ url: abs(url), body });
+    else if (typeof E.late === 'function') E.late(abs(url), body);
   };
 
   // fetch
@@ -39,7 +41,6 @@
           if (url && isGql(url)) {
             p.then((res) => {
               try {
-                if (E.claimed) return;
                 res.clone().text().then((t) => push(res.url || url, t)).catch(() => {});
               } catch {}
             }).catch(() => {});
@@ -66,7 +67,6 @@
         if (!E.claimed && this.__yUrl != null && isGql(String(this.__yUrl))) {
           this.addEventListener('load', () => {
             try {
-              if (E.claimed) return;
               const rt = this.responseType;
               let body = null;
               if (rt === '' || rt === 'text') body = this.responseText;

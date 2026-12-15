@@ -24,6 +24,11 @@ export interface EarlyBuffer {
   ssr: string[];
   /** 본체가 넘겨받으면 true. 선행 스크립트는 이 값이 true면 더 이상 기록하지 않는다. */
   claimed: boolean;
+  /**
+   * 넘겨받을 때 본체가 등록한다. 넘겨받기 전에 시작돼 넘겨받은 뒤에 도착한 GraphQL 응답(본체 가로채기가 보지 못한 요청)을
+   * 선행 스크립트가 버리지 않고 이 함수로 넘긴다. 재생과 같은 방식으로 x:graphql을 발행한다.
+   */
+  late?: (url: string, body: string) => void;
 }
 
 declare global {
@@ -32,10 +37,22 @@ declare global {
   }
 }
 
+/** GraphQL 응답 원문 하나를 x:graphql로 발행한다(operation을 못 뽑거나 JSON이 아니면 무시) */
+function emitGraphql(url: string, body: string): void {
+  try {
+    const operation = GRAPHQL_PATH_RE.exec(url)?.[1];
+    if (!operation) return;
+    bus.emit('x:graphql', { url, operation, json: JSON.parse(body) as unknown });
+  } catch {
+    // JSON이 아니면 무시
+  }
+}
+
 /**
  * 선행 버퍼를 넘겨받아(claimed = true) 쌓인 항목을 bus.emit('x:graphql')으로 재생하고 비운다.
  * - graphql: GRAPHQL_PATH_RE로 operation을 뽑을 수 있는 것만, body를 JSON.parse해서 emit (실패는 무시)
  * - ssr: extractSsrJson(text)의 각 결과를 { url: location.href, operation: 'ssr', json }으로 emit
+ * - 넘겨받은 뒤에 도착한 GraphQL 응답은 buf.late(= 같은 방식의 emit)로 이어서 받는다
  * main.ts에서 startFeatures() 직후에 호출한다. 버퍼가 없거나 이미 claimed면 아무것도 하지 않는다.
  */
 export function drainEarlyBuffer(): void {
@@ -45,16 +62,9 @@ export function drainEarlyBuffer(): void {
   buf.claimed = true;
   const graphql = buf.graphql.splice(0);
   const ssr = buf.ssr.splice(0);
+  buf.late = emitGraphql;
 
-  for (const { url, body } of graphql) {
-    try {
-      const operation = GRAPHQL_PATH_RE.exec(url)?.[1];
-      if (!operation) continue;
-      bus.emit('x:graphql', { url, operation, json: JSON.parse(body) as unknown });
-    } catch {
-      // JSON이 아니면 무시
-    }
-  }
+  for (const { url, body } of graphql) emitGraphql(url, body);
   for (const text of ssr) {
     try {
       for (const json of extractSsrJson(text)) {

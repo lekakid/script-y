@@ -145,6 +145,8 @@ export function startRouter(): void;
 
 // early.ts — dev(HMR) 전용. 하네스 선행 스크립트가 window.__yEarly(EarlyBuffer)에 모은 GraphQL 응답·SSR 데이터 script 텍스트(삭제 시점에 수집)를 재생
 //   drainEarlyBuffer(): claimed=true로 넘겨받고 bus.emit('x:graphql')로 재생 후 배열을 비운다. 버퍼가 없으면(운영) 즉시 반환
+//   넘겨받을 때 buf.late(url, body)를 등록한다. 넘겨받기 전에 시작돼 넘겨받은 뒤 도착한 응답(본체 가로채기가 못 본 요청, 예: 첫 홈 타임라인)을
+//   선행 스크립트가 버리지 않고 late로 넘기면 같은 방식으로 x:graphql을 발행한다. 넘겨받은 뒤 새로 시작한 요청은 본체 가로채기만 맡아 중복되지 않는다
 export function drainEarlyBuffer(): void;
 
 // selectors.ts — 모든 DOM 셀렉터 상수. SEL_LAYOUT은 layout 기능용(앱 프레임·가운데 열·aside·사이드바 블록(검색창·Premium·트렌드·팔로우 추천·연관된 사람)·왼쪽 메뉴 링크(href 기준)·게시물 액션 바 버튼(actionItem(action)·actionBookmark(display:contents span을 감싼 div)·actionGrok)).
