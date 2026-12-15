@@ -112,8 +112,10 @@ export function toast(message: string, opts?: { type?: 'info' | 'success' | 'err
 //   2026-12 현재 경로: https://api.x.com/graphql/<queryId>/<Operation> (구 경로 x.com/i/api/graphql/ 도 계속 허용)
 export function installInterceptor(): void;    // document-start에 즉시 호출, 중복 설치 방지
 
-// ssr.ts — 상세 화면 직접 진입 등 SSR 페이지는 API 요청 없이 데이터가 HTML의 <script data-tsr-stream-part>(실행 즉시 자기 삭제)에
-//   JSON 문자열로 들어 있다. document-start에 MutationObserver로 이 script를 읽어 JSON을 꺼내 bus.emit('x:graphql', { operation: 'ssr', ... })
+// ssr.ts — 상세 화면·검색 등 직접 진입한 SSR 페이지는 API 요청 없이 데이터가 HTML의 src 없는 인라인 <script>(data-tsr-stream-part 속성이
+//   없는 것도 있다)에 JSON 문자열로 들어 있다. 이 script는 실행 직후 스스로 삭제되고, 추가 시점엔 텍스트가 일부만 있으며 삭제 시점에 완전하다.
+//   그래서 document-start에 MutationObserver로 removedNodes의 script를 읽어, hasSsrData(미디어 키 포함)일 때만 JSON을 꺼내
+//   bus.emit('x:graphql', { operation: 'ssr', ... }). 설치 시 이미 문서에 있는 script도 한 번 훑는다. (관찰 로직은 ssr-observe.ts의 observeSsrScripts, 순수 함수는 ssr-extract.ts의 extractSsrJson·hasSsrData)
 export function installSsrCollector(): void;   // document-start에 즉시 호출, 중복 설치 방지
 
 // observer.ts — MutationObserver 하나로 article[data-testid="tweet"] 감지, 기사당 1회 bus.emit('x:tweet')
@@ -123,11 +125,11 @@ export function replayTweets(): void;         // HMR용: 이미 발행했고 문
 // router.ts — history.pushState/replaceState/popstate 감지, 변경 시 bus.emit('x:route'), 시작 시 1회 발행
 export function startRouter(): void;
 
-// early.ts — dev(HMR) 전용. 하네스 선행 스크립트가 window.__yEarly(EarlyBuffer)에 모은 GraphQL 응답·SSR script 텍스트를 재생
+// early.ts — dev(HMR) 전용. 하네스 선행 스크립트가 window.__yEarly(EarlyBuffer)에 모은 GraphQL 응답·SSR 데이터 script 텍스트(삭제 시점에 수집)를 재생
 //   drainEarlyBuffer(): claimed=true로 넘겨받고 bus.emit('x:graphql')로 재생 후 배열을 비운다. 버퍼가 없으면(운영) 즉시 반환
 export function drainEarlyBuffer(): void;
 
-// selectors.ts — 모든 DOM 셀렉터 상수
+// selectors.ts — 모든 DOM 셀렉터 상수(SSR script는 셀렉터가 아니라 src 없는 script 전체를 보고 hasSsrData로 거른다)
 // tweet.ts
 export function getTweetId(article: HTMLElement): string | null;      // time을 감싼 a[href*="/status/"]
 export function getTweetAuthor(article: HTMLElement): string | null;  // screen_name (@ 없이)

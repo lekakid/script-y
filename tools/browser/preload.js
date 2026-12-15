@@ -1,5 +1,5 @@
 // dev(HMR) 모드 선행 스크립트. shim 뒤, 본체(Vite 진입점 module script)보다 먼저 동기로 실행된다.
-// 본체는 비동기 로드라 document-start를 놓치므로, 그동안의 GraphQL 응답과 SSR 스트림 script를
+// 본체는 비동기 로드라 document-start를 놓치므로, 그동안의 GraphQL 응답과 SSR 데이터 script를
 // window.__yEarly에 모아 둔다. 계약은 src/x/early.ts. 본체가 claimed = true로 넘겨받으면 기록을 멈춘다.
 (() => {
   if (window.top !== window) return;
@@ -8,7 +8,7 @@
   if (E.__hooked) return;
   Object.defineProperty(E, '__hooked', { value: true, enumerable: false });
 
-  const SSR_SEL = 'script[data-tsr-stream-part]';
+  const MARKERS = ['media_entities2', 'extended_entities'];
   const isGql = (u) => {
     try {
       return new URL(u, location.href).pathname.includes('/graphql/');
@@ -80,31 +80,25 @@
     };
   }
 
-  // SSR 스트림 script (실행 후 스스로 삭제되므로 추가 즉시 수집)
+  // SSR 데이터 script: 실행 직후 스스로 삭제되고 추가 시점엔 텍스트가 일부뿐이므로, 삭제 시점(텍스트 완전)에 읽는다.
   const seen = new WeakSet();
   const collect = (el) => {
-    // 파서가 요소를 먼저 넣고 텍스트를 나중에 붙일 수 있어, 비어 있으면 표시하지 않고 텍스트 노드 추가 때 다시 본다.
-    if (E.claimed || seen.has(el)) return;
+    if (E.claimed || seen.has(el) || el.src) return;
     const t = el.textContent;
-    if (!t) return;
+    if (!t || !MARKERS.some((k) => t.includes(k))) return;
     seen.add(el);
     E.ssr.push(t);
   };
   const scan = (node) => {
-    if (node.nodeType === 3) {
-      const el = node.parentElement;
-      if (el && el.matches(SSR_SEL)) collect(el);
-      return;
-    }
     if (node.nodeType !== 1) return;
-    if (node.matches(SSR_SEL)) collect(node);
-    node.querySelectorAll(SSR_SEL).forEach(collect);
+    if (node.localName === 'script') collect(node);
+    else node.querySelectorAll('script').forEach(collect);
   };
   try {
-    document.querySelectorAll(SSR_SEL).forEach(collect);
+    document.querySelectorAll('script').forEach(collect); // 설치 시 이미 있는 것
     const mo = new MutationObserver((records) => {
       if (E.claimed) return mo.disconnect();
-      for (const r of records) r.addedNodes.forEach(scan);
+      for (const r of records) r.removedNodes.forEach(scan);
     });
     mo.observe(document, { childList: true, subtree: true });
   } catch {}

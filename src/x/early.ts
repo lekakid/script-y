@@ -2,7 +2,7 @@
 //
 // 개발 서버 모드에서는 본체가 <script type="module">로 비동기 로드되므로 document-start 시점을 놓친다.
 // 그래서 하네스(tools/browser/preload.js)가 본체보다 먼저 동기로 실행돼, 그동안의 GraphQL 응답과
-// SSR 스트림 script 텍스트를 window.__yEarly에 모아 둔다. 본체는 기능 구독을 건 뒤 drainEarlyBuffer()로 재생한다.
+// SSR 데이터 script(삭제 시점의 완전한 텍스트)를 window.__yEarly에 모아 둔다. 본체는 기능 구독을 건 뒤 drainEarlyBuffer()로 재생한다.
 // 운영 빌드(Tampermonkey)에서는 __yEarly가 없으므로 아무 일도 하지 않는다.
 
 import { bus } from '../core/events';
@@ -20,7 +20,7 @@ export interface EarlyGraphql {
 export interface EarlyBuffer {
   /** 도착 순서대로 */
   graphql: EarlyGraphql[];
-  /** `script[data-tsr-stream-part]`의 textContent, 발견 순서대로 */
+  /** 삭제 시점에 수집한, 미디어 키(media_entities2·extended_entities)가 든 인라인 script의 textContent. 발견 순서대로 */
   ssr: string[];
   /** 본체가 넘겨받으면 true. 선행 스크립트는 이 값이 true면 더 이상 기록하지 않는다. */
   claimed: boolean;

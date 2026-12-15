@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractSsrJson } from '../src/x/ssr-extract';
+import { extractSsrJson, hasSsrData } from '../src/x/ssr-extract';
 
 /** 가짜 값으로 만든 스트림 script 텍스트: JSON을 문자열로 직렬화(1회)해 JS 리터럴로 한 번 더 감싼다. */
 function stream(obj: unknown, before = 'self.$R=self.$R||[];$R[0]("a b");', after = ';$R[1]=1'): string {
@@ -35,5 +35,14 @@ describe('extractSsrJson', () => {
     const t0 = Date.now();
     extractSsrJson(big);
     expect(Date.now() - t0).toBeLessThan(1000);
+  });
+});
+
+describe('hasSsrData', () => {
+  it('미디어 키가 있으면 true, 없으면 false', () => {
+    expect(hasSsrData('a "media_entities2" b')).toBe(true);
+    expect(hasSsrData('x extended_entities y')).toBe(true);
+    expect(hasSsrData('아무 것도 없음')).toBe(false);
+    expect(hasSsrData('')).toBe(false);
   });
 });

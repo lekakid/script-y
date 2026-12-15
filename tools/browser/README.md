@@ -15,7 +15,7 @@
 
 - `lib.mjs` — 공용 헬퍼: `connect()`, `cdpAlive()`, `newTab(browser, url, { inject })`, `inject(page, { log })`, `screenshot()`, `bundle()`, `checkDevServer()`, `DEV_URL`, `captureGraphQL(page, ops)`, `domSample(page)`, `saveText()`, `parseArgs()`
 - `shim.js` — GM API 대체 구현(아래 차이점 참고)
-- `preload.js` — 주입 번들에 포함되는 선행 스크립트. 본체보다 먼저 동기로 실행돼 `fetch`/`XMLHttpRequest`의 `/graphql/` 응답 본문과 `script[data-tsr-stream-part]` 텍스트를 `window.__yEarly`(`{ graphql, ssr, claimed }`, 계약은 `src/x/early.ts`)에 모읍니다. 본체가 `claimed = true`로 넘겨받으면 기록을 멈춥니다. 원래 요청·응답은 바꾸지 않습니다.
+- `preload.js` — 주입 번들에 포함되는 선행 스크립트. 본체보다 먼저 동기로 실행돼 `fetch`/`XMLHttpRequest`의 `/graphql/` 응답 본문과 삭제 시점의 SSR 데이터 인라인 script 텍스트(미디어 키가 든 것)를 `window.__yEarly`(`{ graphql, ssr, claimed }`, 계약은 `src/x/early.ts`)에 모읍니다. 본체가 `claimed = true`로 넘겨받으면 기록을 멈춥니다. 원래 요청·응답은 바꾸지 않습니다.
 - `dev.mjs` — `pnpm dev` 본체(Vite 서버 + 주입)
 - `open.mjs` / `capture.mjs` / `e2e.mjs` — 위 스크립트 본체
 
