@@ -31,6 +31,20 @@ function schedule(): void {
   requestAnimationFrame(scan);
 }
 
+/** HMR용: 이미 발행했고 아직 문서에 붙어 있는 article에 x:tweet을 다시 발행한다. */
+export function replayTweets(): void {
+  document.querySelectorAll<HTMLElement>(SEL.tweet).forEach((article) => {
+    if (!done.has(article)) return;
+    const tweetId = getTweetId(article);
+    if (!tweetId) return;
+    try {
+      bus.emit('x:tweet', { article, tweetId });
+    } catch (e) {
+      console.error('[Y:observer]', e);
+    }
+  });
+}
+
 export function startTweetObserver(): void {
   if (started) return;
   started = true;

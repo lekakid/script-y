@@ -35,7 +35,7 @@ for (let i = 0; i < 40; i++) {
   await wait(500);
   if (await cdpAlive()) {
     console.log(`[open] Chrome 실행됨. CDP http://127.0.0.1:${PORT}\n[open] 프로필: ${PROFILE}`);
-    console.log('[open] x.com에 로그인하세요. 로그인이 끝나기 전에는 attach를 하지 마세요.');
+    console.log('[open] x.com에 로그인하세요. 로그인이 끝나기 전에는 pnpm dev를 실행하지 마세요.');
     process.exit(0);
   }
 }

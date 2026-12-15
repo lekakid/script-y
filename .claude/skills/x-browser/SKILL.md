@@ -1,6 +1,6 @@
 ---
 name: x-browser
-description: x.com에서 유저스크립트의 실제 동작을 확인하거나, 실제 DOM·GraphQL 응답을 조사하거나, 스크린샷이 필요할 때 사용한다. 전용 프로필 Chrome에 CDP로 붙어 dist/y.user.js를 주입하는 tools/browser 도구의 절차와 안전 규칙.
+description: x.com에서 유저스크립트의 실제 동작을 확인하거나, 실제 DOM·GraphQL 응답을 조사하거나, 스크린샷이 필요할 때 사용한다. 전용 프로필 Chrome에 CDP로 붙어 Vite 개발 서버(HMR)의 스크립트를 주입하는 tools/browser 도구의 절차와 안전 규칙.
 ---
 
 # x-browser: 실제 x.com에서 검증하기
@@ -15,15 +15,16 @@ description: x.com에서 유저스크립트의 실제 동작을 확인하거나,
    ```
    (포트는 `Y_CDP_PORT`로 바뀔 수 있다.) 응답이 있으면 4번으로.
 2. **없으면 띄우기** — `pnpm browser:open`. 독립 프로세스라 명령이 끝나도 Chrome은 유지된다.
-3. **로그인은 사용자가 직접** — 사용자에게 열린 Chrome 창에서 x.com에 로그인해 달라고 요청하고 끝났다는 답을 기다린다. **이때 `attach`를 하지 않는다.** puppeteer가 붙거나 스크립트가 주입된 상태에서는 X가 "로그인이 일시적으로 제한" 처리를 한다. (이미 로그인된 프로필이면 생략)
-4. **빌드** — `pnpm build` (`dist/y.user.js` 생성).
-5. **attach** — `pnpm browser:attach`를 **백그라운드**로 실행한다(장시간 실행). `[attach] ready`가 보이면 된다. 소스를 고쳐 다시 빌드하면 주입본이 자동 교체되고, 페이지를 새로고침하면 반영된다.
-6. **새로고침 → 검증**
-   - 주입 확인: 페이지에서 `window.__Y_INTERCEPTOR__`, `window.__yMenu.length`
-   - 버튼·동작: `pnpm browser:e2e` (결과 파일 `.samples/downloads/`, 스크린샷 `.samples/e2e.png`)
+3. **로그인은 사용자가 직접** — 사용자에게 열린 Chrome 창에서 x.com에 로그인해 달라고 요청하고 끝났다는 답을 기다린다. **이때 `pnpm dev`를 실행하지 않는다.** puppeteer가 붙거나 스크립트가 주입된 상태에서는 X가 "로그인이 일시적으로 제한" 처리를 한다. (이미 로그인된 프로필이면 생략)
+4. **dev 서버 + 주입** — `pnpm dev`를 **백그라운드**로 실행한다(장시간 실행). `[dev] ready`가 보이면 된다. 빌드는 필요 없다. 이미 다른 세션이 띄워 둔 서버가 있으면 "이미 실행 중"을 출력하고 끝나며, 그 서버를 함께 쓴다.
+   - 소스를 저장하면 HMR로 바로 반영된다. `features/`·`ui/`는 새로고침 없이 교체되고, `core/`·`x/`·`lib/` 변경은 전체 새로고침된다.
+   - 첫 GraphQL·SSR은 `window.__yEarly`로 선행 수집되어 본체 로드 후 재생된다.
+5. **검증** — 주입은 이후 이동·새로고침부터 적용되므로 이미 열린 탭은 새로고침한다.
+   - 주입 확인: 페이지에서 `window.__Y_INTERCEPTOR__`, `window.__yEarly.claimed`, `window.__yMenu.length`
+   - 버튼·동작: `pnpm browser:e2e` (`pnpm dev`가 떠 있어야 한다. 결과 파일 `.samples/downloads/`, 스크린샷 `.samples/e2e.png`)
    - 응답·DOM 조사: `pnpm browser:capture [--ops=…] [--url=…] [--detail]` → `.samples/`
    - 임시 조사는 `tools/browser/lib.mjs`의 `connect()`·`newTab()`·`screenshot()`·`captureGraphQL()`·`domSample()`을 import한 일회용 스크립트로 한다. 결과물은 `.samples/`(gitignore)에 둔다.
-7. **정리** — attach 프로세스는 자신이 띄운 것만 작업 id로 중지한다(SIGINT/종료 시 `disconnect()`만 호출됨). 스크립트에서는 항상 `browser.disconnect()`로 끝낸다.
+6. **정리** — `pnpm dev`는 자신이 띄운 것만 작업 id로 중지한다(종료 시 Vite를 닫고 Chrome에는 `disconnect()`만 호출됨). 스크립트에서는 항상 `browser.disconnect()`로 끝낸다.
 
 ## 안전 규칙 (사용자의 실제 계정)
 
@@ -36,8 +37,8 @@ description: x.com에서 유저스크립트의 실제 동작을 확인하거나,
 ## 여러 세션이 동시에 쓸 때
 
 - 같은 Chrome을 여러 세션이 공유한다. 기존 탭에 손대지 말고 `newTab(browser, url)`로 **새 탭**을 열어 쓰고, **그 탭만** `page.close()`한다. (`capture`·`e2e`가 이미 그렇게 한다.)
-- `attach`는 이미 하나가 떠 있으면 또 띄우지 않는다. 주입은 `window.__yHarness` 가드로 문서당 한 번만 실행되지만, 다른 세션 탭까지 건드리지 않으려면 `--only-new`를 쓴다.
-- `dist`를 다시 빌드하면 모든 세션의 attach가 주입본을 교체한다는 점을 기억한다.
+- `pnpm dev`는 하나만 띄운다(포트 5173). 이미 떠 있으면 그대로 함께 쓴다. 다른 세션의 기존 탭까지 건드리지 않으려면 `pnpm dev -- --only-new`로 띄운다.
+- 파일을 저장하면 HMR이 dev 서버에 붙은 모든 탭에 반영된다는 점을 기억한다.
 
 ## shim이라서 실제 Tampermonkey와 다른 점
 

@@ -23,13 +23,17 @@ const TITLES: Record<ButtonState, string> = {
   error: '다운로드 실패 (다시 시도하려면 클릭)',
 };
 
-let styled = false;
+let styleEl: HTMLStyleElement | null = null;
+/** 기능 정리 때 호출: 추가한 스타일 제거(핫 교체 시 낡은 CSS가 남지 않게) */
+export function removeButtonStyle(): void {
+  styleEl?.remove();
+  styleEl = null;
+}
 function ensureStyle(): void {
-  if (styled) return;
-  styled = true;
+  if (styleEl) return;
   // .y-dl-native: X 클래스를 빌린 상태. X 유틸리티는 @layer 안에 있어 레이어 밖인 이 스타일이 항상 이기므로,
   // 크기·색·호버는 폴백(:not(.y-dl-native))에만 지정하고 상태 색만 공통으로 덮어쓴다.
-  addStyle(`
+  styleEl = addStyle(`
 .y-dl-btn{cursor:pointer}
 .y-dl-btn:not(.y-dl-native){display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:9999px;background:transparent;color:rgb(102,102,102);padding:0;transition:background-color .15s,color .15s}
 .y-dl-btn:not(.y-dl-native):hover{background:rgba(29,155,240,.1);color:rgb(29,155,240)}

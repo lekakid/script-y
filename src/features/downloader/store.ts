@@ -1,7 +1,10 @@
 import type { TweetMedia } from './types';
 
 const MAX = 5000;
-const map = new Map<string, TweetMedia>();
+// 핫 교체로 모듈이 다시 평가돼도 수집한 캐시를 잃지 않게 hot.data로 넘긴다(운영 빌드에서는 제거됨)
+const map: Map<string, TweetMedia> = import.meta.hot
+  ? ((import.meta.hot.data.map as Map<string, TweetMedia> | undefined) ??= new Map())
+  : new Map();
 
 export const mediaStore = {
   put(t: TweetMedia): void {

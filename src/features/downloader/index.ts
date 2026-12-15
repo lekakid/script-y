@@ -1,8 +1,8 @@
 import { defineFeature } from '../../core/feature';
-import { addActionButton } from '../../ui/action-bar-slot';
+import { addActionButton, removeActionButtons } from '../../ui/action-bar-slot';
 import { getActionBar, getTweetAuthor } from '../../x/tweet';
 import { toast } from '../../lib/toast';
-import { createDownloadButton, type DownloadButton } from './button';
+import { createDownloadButton, removeButtonStyle, type DownloadButton } from './button';
 import { parseGraphQL } from './parser';
 import { collectFromDom, hasUnsupportedVideo } from './dom-fallback';
 import { mediaStore } from './store';
@@ -17,7 +17,6 @@ export default defineFeature({
   setup(ctx) {
     const { storage, log } = ctx;
     const done = new Set<string>(getHistory(storage));
-    const added = new Set<HTMLElement>();
     const buttons = new Map<string, Set<DownloadButton>>();
 
     const setAll = (tweetId: string, state: Parameters<DownloadButton['setState']>[0], p?: { done: number; total: number }) => {
@@ -57,7 +56,7 @@ export default defineFeature({
     });
 
     const offTweet = ctx.events.on('x:tweet', ({ article, tweetId }) => {
-      const el = addActionButton(article, {
+      addActionButton(article, {
         id: 'downloader',
         order: 100,
         render: () => {
@@ -70,7 +69,6 @@ export default defineFeature({
           return btn.el;
         },
       });
-      if (el) added.add(el);
     });
 
     ctx.settings.text({
@@ -97,8 +95,8 @@ export default defineFeature({
     return () => {
       offGraphql();
       offTweet();
-      added.forEach((el) => el.remove());
-      added.clear();
+      removeActionButtons('downloader');
+      removeButtonStyle();
       buttons.clear();
     };
   },

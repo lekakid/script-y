@@ -5,12 +5,11 @@
   "type": "module",
   "packageManager": "pnpm@12.29.0",
   "scripts": {
-    "dev": "vite",
+    "dev": "node tools/browser/dev.mjs",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "browser:open": "node tools/browser/open.mjs",
-    "browser:attach": "node tools/browser/attach.mjs",
     "browser:capture": "node tools/browser/capture.mjs",
     "browser:e2e": "node tools/browser/e2e.mjs"
   },

@@ -151,6 +151,11 @@ function renderAction(item: ActionItem): HTMLElement {
   return box;
 }
 
+/** 열려 있는 설정 패널을 닫는다(없으면 아무 일도 하지 않음). */
+export function closeSettingsPanel(): void {
+  current?.close();
+}
+
 export function openSettingsPanel(features: Feature[]): void {
   const root = getRoot();
   if (!root) return;
@@ -224,3 +229,5 @@ export function openSettingsPanel(features: Feature[]): void {
   root.append(overlay);
   closeBtn.focus();
 }
+
+if (import.meta.hot) import.meta.hot.dispose(closeSettingsPanel);

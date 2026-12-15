@@ -60,6 +60,15 @@ export function refreshTheme(): void {
   if (wrap) wrap.dataset.theme = isDarkTheme() ? 'dark' : 'light';
 }
 
+/** 호스트·테마 감시를 제거한다(핫 교체·재마운트용). */
+export function unmountRoot(): void {
+  themeObserver?.disconnect();
+  themeObserver = null;
+  host?.remove();
+  host = null;
+  wrap = null;
+}
+
 /** shadow 안의 .y-wrap. body가 아직 없으면 null */
 export function getRoot(): HTMLElement | null {
   if (wrap && host?.isConnected) return wrap;
@@ -86,3 +95,6 @@ export function getRoot(): HTMLElement | null {
   }
   return wrap;
 }
+
+// 이 모듈이 핫 교체되면 낡은 호스트를 치운다(새 평가에서 getRoot가 새로 만든다)
+if (import.meta.hot) import.meta.hot.dispose(unmountRoot);

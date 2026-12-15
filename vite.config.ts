@@ -8,6 +8,7 @@ export default defineConfig({
     monkey({
       entry: 'src/main.ts',
       userscript,
+      server: { open: false }, // dev 서버 시작 시 Tampermonkey 설치 페이지를 열지 않는다
     }),
   ],
 });

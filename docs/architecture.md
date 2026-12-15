@@ -80,6 +80,7 @@ export function writeText(item, value: string): string;             // 저장(�
 export function isFeatureEnabled(feature: Feature): boolean;           // features.<id>.enabled, 기본 defaultEnabled
 export function setFeatureEnabled(id: string, enabled: boolean): void; // 저장만. 반영은 새로고침
 export function startFeatures(features: Feature[]): void;
+export function replaceFeatures(next: Feature[]): void; // HMR용: 실행 중인 기능 전부 정리(정리 함수·설정 섹션·x:route 구독) 후 next로 재시작
 ```
 - 활성 기능만 대상. `match`가 있으면 `x:route`마다 판정해 setup / 정리 함수 호출을 전환.
 - setup·정리는 try/catch로 격리(한 기능 실패가 다른 기능에 영향 없음).
@@ -99,7 +100,7 @@ export interface MenuApi { register(label: string, fn: () => void): void; }
 export function createMenu(scope: string): MenuApi;
 
 // style.ts
-export function addStyle(css: string): void;   // GM_addStyle
+export function addStyle(css: string): HTMLStyleElement;   // GM_addStyle, 만든 <style>을 돌려줌(핫 교체 시 제거용)
 
 // toast.ts — 화면 하단 토스트, 자체 스타일 포함
 export function toast(message: string, opts?: { type?: 'info' | 'success' | 'error'; duration?: number }): void;
@@ -117,9 +118,14 @@ export function installSsrCollector(): void;   // document-start에 즉시 호�
 
 // observer.ts — MutationObserver 하나로 article[data-testid="tweet"] 감지, 기사당 1회 bus.emit('x:tweet')
 export function startTweetObserver(): void;
+export function replayTweets(): void;         // HMR용: 이미 발행했고 문서에 붙어 있는 article에 x:tweet 재발행
 
 // router.ts — history.pushState/replaceState/popstate 감지, 변경 시 bus.emit('x:route'), 시작 시 1회 발행
 export function startRouter(): void;
+
+// early.ts — dev(HMR) 전용. 하네스 선행 스크립트가 window.__yEarly(EarlyBuffer)에 모은 GraphQL 응답·SSR script 텍스트를 재생
+//   drainEarlyBuffer(): claimed=true로 넘겨받고 bus.emit('x:graphql')로 재생 후 배열을 비운다. 버퍼가 없으면(운영) 즉시 반환
+export function drainEarlyBuffer(): void;
 
 // selectors.ts — 모든 DOM 셀렉터 상수
 // tweet.ts
@@ -132,19 +138,32 @@ export function getActionBar(article: HTMLElement): HTMLElement | null; // [role
 ```ts
 // action-bar-slot.ts — 같은 article에 같은 id 버튼은 한 번만. order 오름차순으로 액션 바 끝쪽에 배치
 export function addActionButton(article: HTMLElement, opts: { id: string; order: number; render: () => HTMLElement }): HTMLElement | null;
+export function removeActionButtons(id: string): void; // 해당 id 버튼을 모든 article에서 제거(기능 정리 시 호출. 핫 교체 후 중복 방지)
 
 // launcher.ts — 왼쪽 아래 고정 버튼, Shadow DOM, X 테마 추종, 항상 표시. 누르면 openSettingsPanel
-export function mountLauncher(features: Feature[]): void;
+export function mountLauncher(features: Feature[], onOpen: (features: Feature[]) => void): void; // 버튼이 settings-panel을 직접 import하지 않는다(HMR 경계 분리)
+export function unmountLauncher(): void;     // 버튼 제거, 재마운트 가능 상태로
 
 // settings-panel.ts — 기능 토글(setFeatureEnabled) + 기능별 섹션(getSettingsSections), "새로고침 후 반영" 안내
 export function openSettingsPanel(features: Feature[]): void;
+export function closeSettingsPanel(): void;  // 열린 패널 닫기
+
+// root.ts — Shadow DOM 호스트. unmountRoot()로 호스트·테마 감시 제거
+// launcher/settings-panel/root는 import.meta.hot.dispose에서 스스로 정리한다
 ```
 
 ### `src/main.ts` 순서
 1. document-start에 즉시: `installInterceptor()` → `installSsrCollector()` → `startRouter()` → `startFeatures(features)`
    (첫 GraphQL 응답이 DOM 준비 전에 올 수 있으므로 기능의 이벤트 구독을 먼저 걸어 둔다. 따라서 기능 `setup`은 DOM에 바로 접근하지 말고 이벤트 안에서 접근할 것)
 2. DOM 준비 후 `startTweetObserver()`
-3. DOM 준비 후 `mountLauncher(features)`, 메뉴 `[Y] 설정 열기` → `openSettingsPanel(features)`
+3. DOM 준비 후 `mountLauncher(features, open)`, 메뉴 `[Y] 설정 열기` → `openSettingsPanel(features)`
+
+`startFeatures` 직후 `drainEarlyBuffer()`(dev 전용 버퍼 재생)가 호출된다.
+
+### HMR(dev 전용, `import.meta.hot`은 main.ts와 각 ui 모듈의 dispose에만 있고 운영 빌드에서 제거)
+- accept 경계: `./features`, `./ui/launcher`, `./ui/settings-panel` (main.ts). 기능 변경 → `replaceFeatures` → `replayTweets` → 런처 재마운트. UI 모듈은 `hot.dispose`에서 스스로 정리(root 호스트 제거, 런처 버튼 제거, 패널 닫기).
+- core/x/lib 변경은 accept하지 않아 전체 새로고침. 경계 모듈이 import하는 공유 모듈(core/registry, core/settings 등)을 바꾸면 main.ts(비수용 importer)까지 전파돼 역시 전체 새로고침.
+- `features/downloader/store.ts`의 캐시는 `hot.data`로 보존한다.
 
 ## downloader 기능 내부 계약 (`src/features/downloader/`)
 
