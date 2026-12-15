@@ -339,11 +339,20 @@ export function closeSettingsPanel(): void {
   current?.close();
 }
 
-export function openSettingsPanel(features: Feature[], featureId?: string): void {
+/** 맨 위에 고정하고 아래에 구분선을 두는 기능. 나머지는 이름 가나다순. */
+const PINNED_FEATURE_ID = 'layout';
+
+export function openSettingsPanel(allFeatures: Feature[], featureId?: string): void {
   const root = getRoot();
   if (!root) return;
   current?.close();
   refreshTheme();
+
+  const pinned = allFeatures.filter((f) => f.id === PINNED_FEATURE_ID);
+  const features = [
+    ...pinned,
+    ...allFeatures.filter((f) => f.id !== PINNED_FEATURE_ID).sort((a, b) => a.name.localeCompare(b.name, 'ko')),
+  ];
 
   let active: Feature | undefined = features.find((f) => f.id === featureId) ?? features[0];
   const touched = new Set<string>();
@@ -369,6 +378,11 @@ export function openSettingsPanel(features: Feature[], featureId?: string): void
     btn.addEventListener('click', () => select(f));
     tabs.set(f.id, { btn, dot });
     tablist.append(btn);
+    if (f.id === PINNED_FEATURE_ID && features.length > pinned.length) {
+      const sep = el('div', 'y-tabsep');
+      sep.setAttribute('role', 'separator');
+      tablist.append(sep);
+    }
   }
   nav.append(el('h2', 'y-title', 'Y 설정'), tablist, el('div', 'y-foot', '변경은 즉시 저장됩니다'));
 

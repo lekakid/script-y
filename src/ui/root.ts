@@ -23,6 +23,7 @@ button{font:inherit;color:inherit}
 .y-tab:hover{background:var(--field)}
 .y-tab.y-on{background:var(--soft);font-weight:700}
 .y-tab>span:first-child{flex:1;min-width:0}
+.y-tabsep{flex:none;height:1px;margin:4px 10px;background:var(--line)}
 .y-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok)}
 .y-dot.y-off{background:#8b98a5}
 .y-foot{margin-top:auto;padding:10px;font-size:12px;line-height:1.6;color:var(--sub)}
@@ -102,6 +103,7 @@ select.y-input{width:auto;flex:none;max-width:60%}
 .y-title,.y-foot{display:none}
 .y-tabs{flex-direction:row;overflow-x:auto}
 .y-tab{flex:none;white-space:nowrap}
+.y-tabsep{width:1px;height:auto;margin:8px 4px}
 .y-head,.y-bottom{padding:12px 14px}
 .y-body{padding:6px 14px 18px}
 }
