@@ -202,13 +202,23 @@ export const mediaStore: { put(t: TweetMedia): void; get(tweetId: string): Tweet
 export const DEFAULT_TEMPLATE = '{user}_{id}_{index}.{ext}';
 export function formatFilename(template: string, t: TweetMedia, item: MediaItem, index: number): string;
 
+// filename.ts — formatZipName(t): `{user}_{id}.zip`(FORBIDDEN 치환)
+export function formatZipName(t: TweetMedia): string;
+
 // downloader.ts — GM_xmlhttpRequest(blob) + <a download>. GM_download은 브라우저 다운로드 API 권한을 요구하므로 쓰지 않는다.
-export function downloadFile(url: string, filename: string): Promise<void>;
+export function fetchBlob(url: string): Promise<Blob>;            // 2xx 아니면 reject
+export function saveBlob(blob: Blob, filename: string): void;     // objectURL은 10초 뒤 해제
+export function downloadFile(url: string, filename: string): Promise<void>; // fetchBlob + saveBlob
 
 // queue.ts — 동시 3개
-export function downloadTweet(t: TweetMedia, template: string, onProgress?: (done: number, total: number) => void): Promise<void>;
+//   opts.zip && 미디어 2개 이상 → fetchBlob만 동시 3개로 받고(진행률=받은 개수) client-zip downloadZip으로 묶어 saveBlob(formatZipName).
+//     zip 안 이름은 formatFilename 결과('/'는 폴더), 겹치면 확장자 앞에 ` (2)`, ` (3)`. 엔트리는 원래 미디어 순서.
+//     zipPartial 'abort'(기본): 하나라도 실패하면 저장 없이 throw. 'partial': 성공분만 저장, 전부 실패면 throw.
+//   그 외 → 파일마다 저장. 실패가 있으면 throw `${failed}/${total}개 다운로드 실패`.
+export interface DownloadOptions { zip?: boolean; zipPartial?: 'abort' | 'partial'; onProgress?: (done: number, total: number) => void; }
+export function downloadTweet(t: TweetMedia, template: string, opts?: DownloadOptions): Promise<{ saved: number; failed: number }>;
 
-// settings.ts — ctx.storage 사용. 키 'template'(공백이면 DEFAULT_TEMPLATE). 다운로드 기록은 저장하지 않는다
+// settings.ts — ctx.storage 사용. 키 'template'(공백이면 DEFAULT_TEMPLATE), 'zip'(boolean, 기본 true), 'zipPartial'('abort'|'partial', 기본 'abort'; 잘못된 값이면 기본값). getZipOptions(storage): { zip, zipPartial }. 다운로드 기록은 저장하지 않는다
 //   previewFilename(template): 고정 예시 트윗(XDevelopers, 사진 jpg)으로 formatFilename 결과를 돌려준다(패널 미리보기용)
 // dom-fallback.ts — 범위 scope: 'own'(인용 프레임 밖) | 'quote'(첫 인용 프레임 안)
 //   collectFromDom(article, scope, tweetId, screenName): TweetMedia | null  — 사진·GIF만 수집(캐시에 없을 때의 마지막 수단)
@@ -221,7 +231,7 @@ export function downloadTweet(t: TweetMedia, template: string, onProgress?: (don
 // button.ts — 액션 바 버튼 렌더, 상태: idle / loading / done / error / disabled
 //   disabled: 흐리게, aria-disabled, 툴팁·aria-label "받을 미디어 없음", 클릭 무시. createDownloadButton({ state, onClick })
 // index.ts — defineFeature({ id: 'downloader', name: '미디어 다운로더', defaultEnabled: true, setup })
-//   setup에서 ctx.settings.text('template', 미리보기=previewFilename)를 등록. prompt/confirm 미사용
+//   setup에서 ctx.settings.text('template', 미리보기=previewFilename), toggle('zip'), select('zipPartial', 드롭다운)를 등록. 성공 토스트는 zip이면 `zip으로 다운로드 완료 (n개)`, partial 일부 실패면 `n개는 받지 못했어요.` 추가. prompt/confirm 미사용
 //   받기 대상은 본 트윗 / 인용 트윗(getQuotedTweet). 각각 "미디어 있음" = mediaStore 캐시 또는 hasMediaInDom.
 //   대상 0개 → 버튼 disabled(article을 MutationObserver로 지켜보다 활성화되면 해제), 1개 → 바로 받기,
 //   2개 → openTargetMenu로 선택("모두" 항목 없음). 인용 트윗은 자기 TweetMedia(자기 id·작성자)로 받아 파일명도 인용 트윗 기준

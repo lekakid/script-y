@@ -46,3 +46,8 @@ export function formatFilename(
     .join('/');
   return render(template) || render(DEFAULT_TEMPLATE);
 }
+
+/** 여러 미디어를 묶어 받을 zip 파일명: {user}_{id}.zip */
+export function formatZipName(t: TweetMedia): string {
+  return `${t.screenName.replace(FORBIDDEN, '_')}_${t.tweetId.replace(FORBIDDEN, '_')}.zip`;
+}

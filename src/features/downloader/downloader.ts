@@ -1,6 +1,6 @@
 import { GM_xmlhttpRequest } from '$';
 
-function viaXhr(url: string, filename: string): Promise<void> {
+export function fetchBlob(url: string): Promise<Blob> {
   return new Promise((resolve, reject) => {
     GM_xmlhttpRequest({
       url,
@@ -11,15 +11,7 @@ function viaXhr(url: string, filename: string): Promise<void> {
           reject(new Error(`HTTP ${res.status}`));
           return;
         }
-        const blobUrl = URL.createObjectURL(res.response as Blob);
-        const a = document.createElement('a');
-        a.href = blobUrl;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
-        resolve();
+        resolve(res.response as Blob);
       },
       onerror: () => reject(new Error('request failed')),
       ontimeout: () => reject(new Error('request timeout')),
@@ -27,7 +19,18 @@ function viaXhr(url: string, filename: string): Promise<void> {
   });
 }
 
+export function saveBlob(blob: Blob, filename: string): void {
+  const blobUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
+}
+
 // GM_download은 매니저의 브라우저 다운로드 API 권한을 요구하므로 쓰지 않는다.
-export function downloadFile(url: string, filename: string): Promise<void> {
-  return viaXhr(url, filename);
+export async function downloadFile(url: string, filename: string): Promise<void> {
+  saveBlob(await fetchBlob(url), filename);
 }

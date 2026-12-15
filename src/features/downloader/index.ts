@@ -8,7 +8,7 @@ import { collectFromDom, hasMediaInDom, hasUnsupportedVideo, type MediaScope } f
 import { mediaStore } from './store';
 import { downloadTweet } from './queue';
 import { DEFAULT_TEMPLATE } from './filename';
-import { getTemplate, previewFilename } from './settings';
+import { getTemplate, getZipOptions, previewFilename } from './settings';
 import { closeTargetMenu, openTargetMenu } from './menu';
 
 /** 받기 대상: 본 트윗(own) 또는 인용 트윗(quote). id는 대상 트윗의 ID. */
@@ -147,12 +147,18 @@ export default defineFeature({
       }
       setBusy(ownerId, 'loading', { done: 0, total: t.media.length });
       try {
-        await downloadTweet(t, getTemplate(storage), (d, total) => setBusy(ownerId, 'loading', { done: d, total }));
+        const zipOpts = getZipOptions(storage);
+        const res = await downloadTweet(t, getTemplate(storage), {
+          ...zipOpts,
+          onProgress: (d, total) => setBusy(ownerId, 'loading', { done: d, total }),
+        });
         done.add(target.id);
         setBusy(ownerId, null);
         refreshTweet(target.id);
         refreshTweet(ownerId);
-        toast(`다운로드 완료 (${t.media.length}개)`, { type: 'success' });
+        const zipped = zipOpts.zip && t.media.length >= 2;
+        toast(zipped ? `zip으로 다운로드 완료 (${res.saved}개)` : `다운로드 완료 (${t.media.length}개)`, { type: 'success' });
+        if (res.failed > 0) toast(`${res.failed}개는 받지 못했어요.`, { type: 'error' });
         if (partial) toast('동영상은 받지 못했어요. 페이지를 새로고침하면 받을 수 있어요.', { type: 'info' });
       } catch (e) {
         log.error('download failed', target.id, e);
@@ -230,6 +236,16 @@ export default defineFeature({
       default: DEFAULT_TEMPLATE,
       hint: '토큰: {user} {id} {index} {date} {ext}',
       preview: previewFilename,
+    });
+    ctx.settings.toggle({ key: 'zip', label: '2개 이상이면 zip으로 묶어 받기', default: true });
+    ctx.settings.select({
+      key: 'zipPartial',
+      label: 'zip 일부 실패 시',
+      default: 'abort',
+      options: [
+        { value: 'abort', label: '저장하지 않기' },
+        { value: 'partial', label: '받은 것만 묶어 저장' },
+      ],
     });
 
     return () => {

@@ -19,3 +19,18 @@ const PREVIEW_TWEET: TweetMedia = {
 export function previewFilename(template: string): string {
   return formatFilename(template, PREVIEW_TWEET, PREVIEW_ITEM, 1);
 }
+
+export type ZipPartial = 'abort' | 'partial';
+export interface ZipOptions {
+  zip: boolean;
+  zipPartial: ZipPartial;
+}
+
+export function getZipOptions(storage: ScopedStorage): ZipOptions {
+  const zip = storage.get<boolean>('zip', true);
+  const partial = storage.get<string>('zipPartial', 'abort');
+  return {
+    zip: typeof zip === 'boolean' ? zip : true,
+    zipPartial: partial === 'partial' ? 'partial' : 'abort',
+  };
+}

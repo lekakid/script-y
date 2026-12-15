@@ -20,5 +20,8 @@
     "vite": "8.4.3",
     "vite-plugin-monkey": "8.1.1",
     "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "client-zip": "^2.6.0"
   }
 }
