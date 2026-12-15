@@ -12,7 +12,7 @@ src/
 │  ├─ downloader/
 │  ├─ layout/         # 화면 폭·메뉴·사이드바·액션 바 숨김(css.ts, options.ts, edit-mode.ts)
 │  ├─ feed-filter/    # 광고·팔로우 추천·인증 계정 게시물 거르기(css.ts, users.ts, verified.ts)
-│  └─ share-copy/     # 공유 버튼 우클릭으로 게시물 링크 복사
+│  └─ convenience/    # 편의 기능: 공유 버튼 우클릭 링크 복사, 프로필 미디어 탭 사진 먼저 보기(share-copy.ts, media-photo.ts, media-route.ts)
 ├─ core/              # 기능 시스템: feature, registry, events, settings
 ├─ x/                 # X 사이트 지식: 후킹, 옵저버, 라우터, 셀렉터, 트윗 DOM
 ├─ lib/               # 사이트 무관 유틸: storage, menu, style, toast, log, script-info
@@ -337,13 +337,15 @@ export function formatFollowerLimit(n: number): string;   // 0 → '꺼 둠', LI
 - 동작: `x:tweet`마다 article 판정(작성자 = `getTweetAuthor`, 배지 = 인용 프레임 밖 작성자 영역의 `SEL_FEED.verifiedBadge`). 상세 화면 본문(URL의 status id == `getTweetId(article)`)은 제외. hide면 article에 `data-y-feed-hidden`. unknown은 pending에 두고 `x:graphql`로 사용자 정보가 갱신되면 pending(연결된 것만)을 다시 판정. 설정 `onChange`와 `x:route`는 처리한 article 전체를 다시 판정한다(연결이 끊긴 것은 버림). 정리 시 style·html 속성·article 속성·구독을 모두 제거한다.
 - 한계: 팔로워 수는 X 응답 데이터에서만 얻고 응답 시점의 값이며 메모리에만 최대 5000명을 둔다. 모르면 보여 둔다. 재게시는 원작자 기준으로 판정하고 인용 트윗 작성자는 판정하지 않는다. 광고 게시물은 작성 시각 링크가 없어 `x:tweet`이 발행되지 않으므로 인증 판정 대상이 아니다(광고 숨김으로 가린다).
 
-## share-copy 기능 내부 계약 (`src/features/share-copy/`)
+## convenience 기능 내부 계약 (`src/features/convenience/`)
 
-`defineFeature({ id: 'shareCopy', name: '링크 복사', defaultEnabled: true })`. 설정 항목 없음.
+`defineFeature({ id: 'convenience', name: '편의 기능', defaultEnabled: true })`. 하위 기능마다 `start()`가 정리 함수를 반환하고, `index.ts`가 토글 `onChange`로 즉시 켜고 끈다. 기능 정리 시 둘 다 정리한다. 이전 `shareCopy` 저장값은 이전하지 않는다.
 
-- 문서 캡처 단계 `contextmenu` 리스너 하나. 대상이 `SEL.shareButton` 안이고 인용 프레임 밖이면 `closest(SEL.tweet)` 게시물의 `tweetUrl(article)`(`https://x.com/<getTweetAuthor>/status/<getTweetId>`, 못 얻으면 null)을 구한다.
-- 주소가 있으면 `preventDefault`·`stopPropagation` 후 `navigator.clipboard.writeText`, 결과 토스트('링크를 복사했어요.' / '링크를 복사하지 못했어요.'). 주소가 없으면 브라우저 기본 메뉴를 그대로 둔다.
-- 재게시는 원 게시물 링크(X '링크 복사'와 같음). 가상 스크롤 재렌더와 무관하게 버튼마다 리스너를 붙이지 않는다. 정리 시 리스너만 제거.
+- 저장 키(ctx.storage, toggle, 기본 true): `shareCopy`('공유 버튼을 우클릭하면 링크 복사'), `mediaPhotoFirst`('프로필 미디어 탭에서 사진 먼저 보기').
+- `shareCopy`(`share-copy.ts`): 문서 캡처 단계 `contextmenu` 리스너 하나. 대상이 `SEL.shareButton` 안이고 인용 프레임 밖이면 `closest(SEL.tweet)` 게시물의 `tweetUrl(article)`(`https://x.com/<getTweetAuthor>/status/<getTweetId>`, 못 얻으면 null)을 구한다. 주소가 있으면 `preventDefault`·`stopPropagation` 후 `navigator.clipboard.writeText`, 결과 토스트('링크를 복사했어요.' / '링크를 복사하지 못했어요.'). 주소가 없으면 브라우저 기본 메뉴를 그대로 둔다. 재게시는 원 게시물 링크. 정리 시 리스너만 제거.
+- `mediaPhotoFirst`(`media-photo.ts`, 경로 판정은 순수 함수 `media-route.ts`): X 프로필 미디어 탭은 주소로 보기를 구분한다(동영상 `/<user>/media`, 사진 `?filter=photo`, 생방송 `?filter=live`; 선택은 저장되지 않음). `x:route`에서 `pathname`이 `/<user>/media`(끝 슬래시 허용, 예약 경로 `i`·`home`·`explore`·`notifications`·`messages`·`settings`·`search`·`compose` 등 제외)이고 `filter`가 없고 `prev`가 없거나 `prev.pathname`과 다를 때만 사진으로 전환한다. 같은 경로 안의 변경(드롭다운에서 동영상 재선택)은 건드리지 않는다.
+- 전환: `unsafeWindow.history.replaceState(state, '', 기존 search·hash 보존 + filter=photo)` 후 `unsafeWindow.dispatchEvent(new PopStateEvent('popstate'))`로 X 라우터가 새로고침 없이 전환하게 한다. `router.ts` check 재진입을 피하려고 다음 틱(`setTimeout 0`)에 실행하고, 그 사이 주소가 바뀌었거나 정리됐으면 취소한다. 첫 로드(`prev` null)는 하이드레이션 전이라 선택된 드롭다운 탭(`[role="tab"][aria-selected="true"][aria-haspopup]`)이 DOM에 나타날 때까지 MutationObserver로 기다린 뒤 전환한다(최대 15초, 대기 중 주소가 바뀌거나 정리되면 취소). 정리 시 구독·타이머·옵저버를 모두 해제.
+- 한계: 탭을 클릭해 들어가면 X가 동영상 목록을 먼저 한 번 요청한 뒤 전환되므로 잠깐 보일 수 있다. 동영상을 골라 본 뒤 다른 페이지에 갔다 오면 다시 사진으로 열린다.
 
 ## 메타데이터
 `userscript.meta.ts`: `match` x.com·twitter.com, `'run-at': 'document-start'`, `connect: ['pbs.twimg.com', 'video.twimg.com']`.
