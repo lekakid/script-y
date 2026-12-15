@@ -30,6 +30,10 @@ button{font:inherit;color:inherit}
 .y-dot.y-off{background:#8b98a5}
 .y-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .y-head{display:flex;align-items:center;gap:14px;min-height:20px;padding:18px 22px;border-bottom:1px solid var(--line)}
+.y-menu{display:none;flex:none;align-items:center;justify-content:center;width:36px;height:36px;margin:-6px 0 -6px -8px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer}
+.y-menu:hover{background:var(--field)}
+.y-menu:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.y-scrim{display:none}
 .y-hinfo{flex:1;min-width:0}
 .y-hinfo h3{margin:0;font-size:17px;font-weight:700}
 .y-hinfo p{margin:2px 0 0;font-size:13px;color:var(--sub)}
@@ -108,13 +112,13 @@ select.y-input{width:auto;flex:none;max-width:60%}
 .y-reload button{padding:5px 12px;border:0;border-radius:9999px;background:var(--accent);color:#fff;font-size:12px;font-weight:700;cursor:pointer}
 .y-close{margin-left:auto;padding:8px 18px;border:0;border-radius:9999px;background:var(--btn);color:var(--btn-fg);font-size:14px;font-weight:700;cursor:pointer}
 @media (max-width:499px){
-.y-panel{flex-direction:column;width:calc(100vw - 16px);height:calc(100vh - 16px)}
-.y-nav{width:auto;flex:none;padding:8px;border-right:0;border-bottom:1px solid var(--line)}
-.y-title{display:none}
-.y-tabs{flex-direction:row;flex:none;min-height:auto;align-items:center}
-.y-tabscroll{flex-direction:row;flex:1;min-width:0;min-height:auto;overflow-x:auto;overflow-y:hidden}
-.y-tab{flex:none;white-space:nowrap}
-.y-tabsep{width:1px;height:auto;margin:8px 4px;align-self:stretch}
+.y-panel{position:relative;width:calc(100vw - 16px);height:calc(100vh - 16px)}
+.y-nav{position:absolute;top:0;bottom:0;left:0;z-index:2;width:min(240px,80%);background:var(--bg);box-shadow:4px 0 16px rgba(0,0,0,.25);transform:translateX(-100%);visibility:hidden;transition:transform .2s ease,visibility 0s .2s}
+.y-drawer-open .y-nav{transform:none;visibility:visible;transition:transform .2s ease,visibility 0s}
+.y-scrim{position:absolute;inset:0;z-index:1;background:rgba(0,0,0,.4)}
+.y-drawer-open .y-scrim{display:block}
+.y-menu{display:flex}
+@media (prefers-reduced-motion:reduce){.y-nav{transition:none}}
 .y-head,.y-bottom{padding:12px 14px}
 .y-body{padding:6px 14px 18px}
 }

@@ -179,7 +179,7 @@ export function removeActionButtons(id: string): void; // 해당 id 버튼을 �
 export function mountLauncher(features: Feature[], onOpen: (features: Feature[]) => void): void; // 버튼이 settings-panel을 직접 import하지 않는다(HMR 경계 분리)
 export function unmountLauncher(): void;     // 버튼 제거, 재마운트 가능 상태로
 
-// settings-panel.ts — 탭형 대화상자: 왼쪽 탭(위 레이아웃 고정 · 가운데 `.y-tabscroll`만 스크롤하는 나머지 기능 탭(켜짐 표시) · 아래 '스크립트 정보' 탭 고정; 좁은 화면은 가로 탭, 방향키 순서는 레이아웃→기능→정보). '스크립트 정보'는 Feature가 아닌 패널 자체 탭(켜짐 점·켜기 스위치 없음, 이름·버전·스크립트 관리자·기능 켜짐 수를 getScriptInfo/isFeatureEnabled로 표시, 모르는 값은 '알 수 없음'). 기능 탭의 오른쪽 머리에 이름·description·기능 켜기 스위치(setFeatureEnabled),
+// settings-panel.ts — 탭형 대화상자: 왼쪽 탭(위 레이아웃 고정 · 가운데 `.y-tabscroll`만 스크롤하는 나머지 기능 탭(켜짐 표시) · 아래 '스크립트 정보' 탭 고정; 좁은 화면(≤499px)은 nav가 왼쪽 서랍이 되어 머리의 메뉴 버튼으로 열고 탭 선택·막 클릭·Esc로 닫음(서랍이 열려 있으면 Esc는 서랍만 닫음), 방향키 순서는 레이아웃→기능→정보). '스크립트 정보'는 Feature가 아닌 패널 자체 탭(켜짐 점·켜기 스위치 없음, 이름·버전·스크립트 관리자·기능 켜짐 수를 getScriptInfo/isFeatureEnabled로 표시, 모르는 값은 '알 수 없음'). 기능 탭의 오른쪽 머리에 이름·description·기능 켜기 스위치(setFeatureEnabled),
 //   본문에 그 기능의 섹션(getSettingsSections). range 항목은 블록 배치(윗줄 라벨 + 오른쪽 현재 값, 아래 `<input type=range>`가 values 인덱스를 오감, aria-valuetext=표시 문자열; `input`은 표시만, `change`에서 writeRange 저장). 아래 막대에 "새로고침 후 반영" 안내 + 새로고침 버튼. 꺼진 기능 탭은 빈 상태 안내
 export function openSettingsPanel(features: Feature[], featureId?: string): void; // featureId: 처음 열 탭(없으면 첫 기능, 'about'이면 스크립트 정보)
 export function closeSettingsPanel(): void;  // 열린 패널 닫기

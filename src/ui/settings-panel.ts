@@ -355,6 +355,9 @@ const CAT_SVG = `<svg class="y-cat" viewBox="0 0 160 140" aria-hidden="true">
 <ellipse cx="66" cy="132" rx="10" ry="6" fill="currentColor"/><ellipse cx="94" cy="132" rx="10" ry="6" fill="currentColor"/>
 </svg>`;
 
+/** 좁은 화면에서 서랍을 여는 메뉴 버튼 아이콘 */
+const MENU_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+
 /** 맨 위에 고정하고 아래에 구분선을 두는 기능. 나머지는 이름 가나다순. */
 const PINNED_FEATURE_ID = 'layout';
 
@@ -404,7 +407,10 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
     const dot = withDot ? el('span', 'y-dot') : null;
     btn.append(el('span', undefined, name));
     if (dot) btn.append(dot);
-    btn.addEventListener('click', () => select(id));
+    btn.addEventListener('click', () => {
+      select(id);
+      if (drawerOpen) setDrawer(false);
+    });
     tabs.set(id, { btn, dot });
     return btn;
   };
@@ -420,7 +426,42 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
   tablist.append(scrollArea, makeSep(), makeTab(ABOUT_TAB, '스크립트 정보', false));
   // 방향키 순환 순서: 레이아웃 → 나머지 기능 → 스크립트 정보
   const tabOrder = [...features.map((f) => f.id), ABOUT_TAB];
+  nav.id = 'y-settings-nav';
   nav.append(el('h2', 'y-title', 'Y 설정'), tablist);
+
+  // 좁은 화면: nav는 왼쪽 서랍이 되고 머리의 메뉴 버튼으로 연다(넓은 화면에서는 버튼을 숨김)
+  const narrow = window.matchMedia('(max-width:499px)');
+  const menuBtn = el('button', 'y-menu');
+  menuBtn.type = 'button';
+  menuBtn.setAttribute('aria-label', '메뉴');
+  menuBtn.setAttribute('aria-controls', nav.id);
+  menuBtn.setAttribute('aria-expanded', 'false');
+  menuBtn.innerHTML = MENU_SVG;
+  const scrim = el('div', 'y-scrim');
+  let drawerOpen = false;
+  function setDrawer(open: boolean): void {
+    drawerOpen = open;
+    panel.classList.toggle('y-drawer-open', open);
+    menuBtn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      const btn = tabs.get(activeId)?.btn;
+      if (btn) {
+        reveal(btn);
+        btn.focus({ preventScroll: true });
+      }
+    } else if (narrow.matches) menuBtn.focus({ preventScroll: true });
+  }
+  menuBtn.addEventListener('click', () => setDrawer(!drawerOpen));
+  scrim.addEventListener('click', () => setDrawer(false));
+
+  /** 가운데 스크롤 목록 안의 탭이면 보이도록 그 목록만 스크롤한다(패널·서랍은 건드리지 않음). */
+  function reveal(btn: HTMLElement): void {
+    if (!scrollArea.contains(btn)) return;
+    const a = scrollArea.getBoundingClientRect();
+    const b = btn.getBoundingClientRect();
+    if (b.top < a.top) scrollArea.scrollTop -= a.top - b.top;
+    else if (b.bottom > a.bottom) scrollArea.scrollTop += b.bottom - a.bottom;
+  }
 
   // 오른쪽
   const main = el('div', 'y-main');
@@ -437,7 +478,7 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
   closeBtn.type = 'button';
   bottom.append(reload, closeBtn);
   main.append(head, body, bottom);
-  panel.append(nav, main);
+  panel.append(nav, scrim, main);
   overlay.append(panel);
 
   const paintTabs = () => {
@@ -501,7 +542,7 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
   };
 
   const renderHead = () => {
-    head.replaceChildren();
+    head.replaceChildren(menuBtn);
     if (activeId === ABOUT_TAB) {
       const about = el('div', 'y-hinfo');
       about.append(el('h3', undefined, '스크립트 정보'), el('p', undefined, '설치된 스크립트와 실행 환경 정보입니다.'));
@@ -532,8 +573,9 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
     renderBody(true);
     body.scrollTop = 0;
     const btn = tabs.get(id)?.btn;
-    if (focus) btn?.focus();
-    btn?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (!btn) return;
+    reveal(btn);
+    if (focus) btn.focus({ preventScroll: true });
   }
 
   tablist.addEventListener('keydown', (e) => {
@@ -553,7 +595,9 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.stopPropagation();
-      close();
+      // 서랍이 열려 있으면 서랍만 닫는다
+      if (drawerOpen && narrow.matches) setDrawer(false);
+      else close();
     }
   };
   // 열려 있는 동안 페이지 스크롤을 막는다. 스크롤바 자리는 남겨 레이아웃이 밀리지 않게 한다.
@@ -581,8 +625,9 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
   document.addEventListener('keydown', onKey, true);
   root.append(overlay);
   const first = tabs.get(activeId)?.btn;
-  (first ?? closeBtn).focus();
-  first?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (first) reveal(first);
+  // 좁은 화면에서는 탭이 닫힌 서랍 안에 있으므로 메뉴 버튼에 초점을 둔다
+  (narrow.matches ? menuBtn : (first ?? closeBtn)).focus();
 }
 
 if (import.meta.hot) import.meta.hot.dispose(closeSettingsPanel);
