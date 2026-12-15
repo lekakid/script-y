@@ -37,6 +37,16 @@ export const ASIDE_ITEMS: AsideItem[] = [
   { id: 'related', label: '연관된 사람', selector: S.asideRelated },
 ];
 
+/** 게시물 액션 바에서 숨길 수 있는 버튼 */
+export const ACTION_ITEMS: AsideItem[] = [
+  { id: 'reply', label: '답글', selector: S.actionItem('reply') },
+  { id: 'retweet', label: '재게시', selector: S.actionItem('retweet') },
+  { id: 'like', label: '마음에 들어요', selector: S.actionItem('like') },
+  { id: 'bookmark', label: '북마크', selector: S.actionBookmark },
+  { id: 'share', label: '공유', selector: S.actionItem('share') },
+  { id: 'grok', label: 'Grok 설명', selector: S.actionGrok },
+];
+
 /** 타임라인 폭 선택지. ''은 기본(600px) */
 export const WIDTH_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: '기본' },
@@ -57,6 +67,8 @@ export interface LayoutState {
   hideAside: string[];
   /** 숨길 메뉴 id 목록 */
   hideNav: string[];
+  /** 숨길 게시물 액션 버튼 id 목록 */
+  hideAction: string[];
   hideAds: boolean;
   hideWhoToFollow: boolean;
 }

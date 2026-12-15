@@ -2,7 +2,7 @@ import { defineFeature } from '../../core/feature';
 import { addStyle } from '../../lib/style';
 import { buildLayoutCss, layoutAttrs } from './css';
 import { startEditMode } from './edit-mode';
-import { ASIDE_ITEMS, NAV_ITEMS, WIDTH_OPTIONS, type LayoutState } from './options';
+import { ACTION_ITEMS, ASIDE_ITEMS, NAV_ITEMS, WIDTH_OPTIONS, type LayoutState } from './options';
 
 export default defineFeature({
   id: 'layout',
@@ -24,6 +24,7 @@ export default defineFeature({
         hideRight: read('hideRight', false) === true,
         hideAside: ASIDE_ITEMS.filter((a) => read(`aside.${a.id}`, false) === true).map((a) => a.id),
         hideNav: NAV_ITEMS.filter((n) => read(`nav.${n.id}`, false) === true).map((n) => n.id),
+        hideAction: ACTION_ITEMS.filter((a) => read(`action.${a.id}`, false) === true).map((a) => a.id),
         hideAds: read('hideAds', false) === true,
         hideWhoToFollow: read('hideWhoToFollow', false) === true,
       };
@@ -77,6 +78,9 @@ export default defineFeature({
     }
     for (const n of NAV_ITEMS) {
       ctx.settings.toggle({ key: `nav.${n.id}`, label: n.label, default: false, group: '왼쪽 메뉴에서 숨기기', layout: 'grid', onChange });
+    }
+    for (const a of ACTION_ITEMS) {
+      ctx.settings.toggle({ key: `action.${a.id}`, label: a.label, default: false, group: '게시물 메뉴에서 숨기기', layout: 'grid', onChange });
     }
     ctx.settings.toggle({ key: 'hideAds', label: '광고 트윗 숨기기', default: false, group: '피드', onChange });
     ctx.settings.toggle({

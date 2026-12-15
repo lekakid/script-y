@@ -7,6 +7,7 @@ const base: LayoutState = {
   hideRight: false,
   hideAside: [],
   hideNav: [],
+  hideAction: [],
   hideAds: false,
   hideWhoToFollow: false,
 };
@@ -35,6 +36,9 @@ describe('layoutAttrs', () => {
   });
   it('메뉴는 공백 구분 id 목록(정의 순서, 모르는 id 제외)', () => {
     expect(layoutAttrs({ ...base, hideNav: ['grok', 'bogus', 'explore'] })['data-y-layout-hide-nav']).toBe('explore grok');
+  });
+  it('게시물 액션 버튼도 공백 구분 id 목록(정의 순서, 모르는 id 제외)', () => {
+    expect(layoutAttrs({ ...base, hideAction: ['grok', 'bogus', 'like'] })['data-y-layout-hide-action']).toBe('like grok');
   });
 });
 
@@ -73,6 +77,7 @@ describe('buildLayoutCss', () => {
     expect(css).toContain(`html[data-y-layout-hide-ads]${ne} `);
     expect(css).toContain(`html[data-y-layout-hide-wtf]${ne} `);
     expect(css).toContain(`html[data-y-layout-hide-nav~="grok"]${ne} `);
+    expect(css).toContain(`html[data-y-layout-hide-action~="like"]${ne} article [role="group"] [data-engagement-action="like"]{display:none`);
     expect(css).toContain(`html[data-y-layout-hide-right]${ne} [data-app-frame] aside{display:none`);
     // 폭 규칙은 편집 중에도 적용
     expect(css).toContain('html[data-y-layout-width] [data-app-frame] main{max-width:var(--y-w)');

@@ -42,6 +42,16 @@ export const SEL_LAYOUT = {
   asideRelated: '[data-app-frame] aside section:has(> div > [role="link"][data-href])',
   /** 왼쪽 메뉴 영역. 항목은 aria-label이 언어마다 달라 href로 고른다 */
   navLink: (href: string) => `[data-app-frame-nav] nav a[href="${href}"]`,
+  /**
+   * 게시물 액션 바 항목. action: reply / retweet / like / share(북마크는 actionBookmark).
+   * data-engagement-action="media"(본문 이미지 링크)는 [role="group"] 밖이라 걸리지 않는다
+   */
+  actionItem: (action: string) => `article [role="group"] [data-engagement-action="${action}"]`,
+  /** 북마크: 타임라인에서는 display:contents인 span이라 크기가 없어, 바로 감싼 div를 고른다(상세 화면의 div도 같은 식으로 걸린다) */
+  actionBookmark: 'article [role="group"] div:has(> [data-engagement-action="bookmark"])',
+  /** 액션 바의 Grok 설명 버튼: 고정 속성이 없어, 바로 뒤 형제 div 안에 북마크가 있는 버튼으로 고른다(없는 게시물도 있다) */
+  actionGrok:
+    'article [role="group"] > div > button:not([data-engagement-action]):has(+ div [data-engagement-action="bookmark"])',
   /** 가상 스크롤 타임라인 셀(position:absolute + translateY) */
   cell: 'main ul > li[data-index]',
   /** 광고 셀: article이 있고, promoted 표시가 있거나 작성 시각 링크가 없다 */

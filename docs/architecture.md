@@ -142,7 +142,7 @@ export function startRouter(): void;
 //   drainEarlyBuffer(): claimed=true로 넘겨받고 bus.emit('x:graphql')로 재생 후 배열을 비운다. 버퍼가 없으면(운영) 즉시 반환
 export function drainEarlyBuffer(): void;
 
-// selectors.ts — 모든 DOM 셀렉터 상수. SEL_LAYOUT은 layout 기능용(앱 프레임·가운데 열·aside·사이드바 블록(검색창·Premium·트렌드·팔로우 추천·연관된 사람)·왼쪽 메뉴 링크(href 기준)·타임라인 셀·광고/팔로우 추천 셀·홈 탭)
+// selectors.ts — 모든 DOM 셀렉터 상수. SEL_LAYOUT은 layout 기능용(앱 프레임·가운데 열·aside·사이드바 블록(검색창·Premium·트렌드·팔로우 추천·연관된 사람)·왼쪽 메뉴 링크(href 기준)·게시물 액션 바 버튼(actionItem(action)·actionBookmark(display:contents span을 감싼 div)·actionGrok)·타임라인 셀·광고/팔로우 추천 셀·홈 탭)
 //   (SSR script는 셀렉터가 아니라 src 없는 script 전체를 보고 hasSsrData로 거른다)
 // tweet.ts
 export function getTweetId(article: HTMLElement): string | null;      // time을 감싼 a[href*="/status/"]
@@ -244,7 +244,7 @@ export function downloadTweet(t: TweetMedia, template: string, opts?: DownloadOp
 `defineFeature({ id: 'layout', name: '레이아웃', defaultEnabled: true })`. 모든 항목의 기본값은 "변경 없음"이라 켜져 있어도 처음엔 화면이 그대로다.
 
 - 동작: setup에서 `addStyle(buildLayoutCss())`로 고정 CSS 한 벌을 넣고, 설정값에 따라 `<html>`(document-start에도 존재)의 data 속성만 바꾼다. 설정 `onChange`마다 속성을 갱신하므로 새로고침 없이 반영된다. 정리 시 style 요소·붙인 속성·구독·타이머·옵저버를 모두 제거한다.
-- `css.ts`: `buildLayoutCss(): string`, `layoutAttrs(state: LayoutState): Record<string, string | null>`(null이면 속성 제거). `options.ts`: `NAV_ITEMS`(메뉴 id·라벨·href), `ASIDE_ITEMS`(사이드바 블록 id·라벨·셀렉터: search/premium/trends/wtf/related), `WIDTH_OPTIONS`, `LayoutState`.
+- `css.ts`: `buildLayoutCss(): string`, `layoutAttrs(state: LayoutState): Record<string, string | null>`(null이면 속성 제거). `options.ts`: `NAV_ITEMS`(메뉴 id·라벨·href), `ASIDE_ITEMS`(사이드바 블록 id·라벨·셀렉터: search/premium/trends/wtf/related), `ACTION_ITEMS`(게시물 액션 바 버튼 id·라벨·셀렉터: reply/retweet/like/bookmark/share/grok), `WIDTH_OPTIONS`, `LayoutState`.
 
 | 속성 | 값 | 효과 |
 |---|---|---|
@@ -252,17 +252,18 @@ export function downloadTweet(t: TweetMedia, template: string, opts?: DownloadOp
 | `data-y-layout-hide-right` | (값 없음) | 오른쪽 `aside` 숨김. 프레임 최대 폭은 `폭(없으면 600px) + 메뉴 폭`(xl 256px, lg 72px) |
 | `data-y-layout-hide-aside` | 공백 구분 블록 id 목록 | 오른쪽 사이드바의 해당 블록(검색창·Premium·트렌드·팔로우 추천·연관된 사람) 숨김 |
 | `data-y-layout-hide-nav` | 공백 구분 메뉴 id 목록 | 해당 왼쪽 메뉴 링크(`a[href]`) 숨김 |
+| `data-y-layout-hide-action` | 공백 구분 버튼 id 목록 | 게시물 액션 바의 해당 버튼(답글·재게시·마음에 들어요·북마크·공유·Grok 설명) 숨김 |
 | `data-y-layout-hide-ads` | (값 없음) | 광고 셀 숨김 |
 | `data-y-layout-hide-wtf` | (값 없음) | 타임라인의 팔로우 추천 셀 숨김 |
 
 - 셀 숨김은 `display:none`·`height:0`이 아니라 `height:1px; overflow:hidden; visibility:hidden`(li에 적용)이다. 타임라인이 가상 스크롤(li가 absolute + translateY)이라 display:none/height:0이면 크기를 다시 재지 않아 빈 공간이 남고, 1px이면 재측정되어 빈자리가 사라진다.
-- 설정 저장 키(ctx.storage): `width`(select), `hideRight`, `aside.<id>`, `nav.<id>`, `hideAds`, `hideWhoToFollow`(toggle).
+- 설정 저장 키(ctx.storage): `width`(select), `hideRight`, `aside.<id>`, `nav.<id>`, `action.<id>`, `hideAds`, `hideWhoToFollow`(toggle).
 - 설정 패널: 맨 위 강조 액션 '편집 시작'(closePanel), 폭은 segmented, 메뉴 토글은 라벨이 메뉴 이름뿐인 grid(그룹 '왼쪽 메뉴에서 숨기기').
 
 ### 화면 편집 모드 (`edit-mode.ts`)
 `startEditMode(opts): () => void` — 실제 x.com 화면에서 숨길 요소를 눌러 고르고 타임라인 폭을 끌어서 정한다. 반환값은 즉시 종료(정리) 함수.
 - 시작하면 `<html>`에 `data-y-layout-editing`을 붙인다. 편집 중에는 숨김 규칙이 꺼지고(`:not([data-y-layout-editing])`), 숨긴 대상은 반투명 + 빨간 빗금으로 보인다. 셀도 1px로 접지 않는다.
-- 대상 ↔ 설정 키: `nav.<id>` ↔ `navLink(href)`, `aside.<id>` ↔ 블록 셀렉터(전체 aside보다 우선: 블록 위는 그 블록만, 블록 사이 빈 곳은 사이드바 전체), `hideRight` ↔ `aside`, `hideAds` ↔ `adCell`, `hideWhoToFollow` ↔ `whoToFollowCell`. 대상을 누르면 그 값을 뒤집어 저장하고 즉시 반영한다.
+- 대상 ↔ 설정 키: `nav.<id>` ↔ `navLink(href)`, `action.<id>` ↔ 액션 버튼 셀렉터(광고 셀·사이드바보다 우선: 광고 안의 버튼을 눌러도 버튼이 잡힌다), `aside.<id>` ↔ 블록 셀렉터(전체 aside보다 우선: 블록 위는 그 블록만, 블록 사이 빈 곳은 사이드바 전체), `hideRight` ↔ `aside`, `hideAds` ↔ `adCell`, `hideWhoToFollow` ↔ `whoToFollowCell`. 대상을 누르면 그 값을 뒤집어 저장하고 즉시 반영한다.
 - 문서 캡처 단계에서 click·pointerdown·mousedown·auxclick을 막아 x.com의 원래 동작(링크 이동 등)을 막는다. Y UI(`#y-root`) 안의 이벤트는 건드리지 않는다.
 - 올려 둔 대상 표시, 폭 손잡이, 아래쪽 막대('변경 n개' · 되돌리기 · 완료)는 `getRoot()` shadow 안의 고정 레이어에 그린다(x.com DOM에 요소를 넣지 않음). 위치는 스크롤·resize에 rAF로 따라간다.
 - 폭 손잡이: `main` 오른쪽 끝. 끌면 가장 가까운 WIDTH_OPTIONS 단계로 붙고, 1000px 단계를 충분히 넘기면 `max`.

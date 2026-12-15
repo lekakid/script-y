@@ -1,5 +1,5 @@
 import { SEL_LAYOUT as S } from '../../x/selectors';
-import { ASIDE_ITEMS, NAV_ITEMS, WIDTH_PX, type LayoutState } from './options';
+import { ACTION_ITEMS, ASIDE_ITEMS, NAV_ITEMS, WIDTH_PX, type LayoutState } from './options';
 
 /** html에 붙는 속성 이름 */
 export const ATTR = {
@@ -7,6 +7,7 @@ export const ATTR = {
   hideRight: 'data-y-layout-hide-right',
   hideAside: 'data-y-layout-hide-aside',
   hideNav: 'data-y-layout-hide-nav',
+  hideAction: 'data-y-layout-hide-action',
   hideAds: 'data-y-layout-hide-ads',
   hideWhoToFollow: 'data-y-layout-hide-wtf',
   /** 화면 편집 모드 중에만 붙는다. 있으면 숨김 규칙이 꺼진다 */
@@ -18,11 +19,13 @@ export function layoutAttrs(state: LayoutState): Record<string, string | null> {
   const width = state.width === 'max' || (WIDTH_PX as readonly string[]).includes(state.width) ? state.width : null;
   const nav = NAV_ITEMS.filter((n) => state.hideNav.includes(n.id)).map((n) => n.id);
   const aside = ASIDE_ITEMS.filter((a) => state.hideAside.includes(a.id)).map((a) => a.id);
+  const action = ACTION_ITEMS.filter((a) => state.hideAction.includes(a.id)).map((a) => a.id);
   return {
     [ATTR.width]: width,
     [ATTR.hideRight]: state.hideRight ? '' : null,
     [ATTR.hideAside]: aside.length ? aside.join(' ') : null,
     [ATTR.hideNav]: nav.length ? nav.join(' ') : null,
+    [ATTR.hideAction]: action.length ? action.join(' ') : null,
     [ATTR.hideAds]: state.hideAds ? '' : null,
     [ATTR.hideWhoToFollow]: state.hideWhoToFollow ? '' : null,
   };
@@ -85,6 +88,9 @@ export function buildLayoutCss(): string {
   for (const n of NAV_ITEMS) {
     rules.push(`html[${ATTR.hideNav}~="${n.id}"]${ne} ${S.navLink(n.href)}{display:none !important}`);
   }
+  for (const a of ACTION_ITEMS) {
+    rules.push(`html[${ATTR.hideAction}~="${a.id}"]${ne} ${a.selector}{display:none !important}`);
+  }
 
   rules.push(
     `html[${ATTR.hideAds}]${ne} ${S.adCell}{${COLLAPSE}}`,
@@ -101,6 +107,7 @@ export function buildLayoutCss(): string {
     S.whoToFollowCell,
     ...ASIDE_ITEMS.map((a) => a.selector),
     ...NAV_ITEMS.map((n) => S.navLink(n.href)),
+    ...ACTION_ITEMS.map((a) => a.selector),
   ];
   rules.push(
     `${ed}[${ATTR.hideRight}] ${S.aside}{${mark}}`,
@@ -109,6 +116,7 @@ export function buildLayoutCss(): string {
   );
   for (const a of ASIDE_ITEMS) rules.push(`${ed}[${ATTR.hideAside}~="${a.id}"] ${a.selector}{${mark}}`);
   for (const n of NAV_ITEMS) rules.push(`${ed}[${ATTR.hideNav}~="${n.id}"] ${S.navLink(n.href)}{${mark}}`);
+  for (const a of ACTION_ITEMS) rules.push(`${ed}[${ATTR.hideAction}~="${a.id}"] ${a.selector}{${mark}}`);
   rules.push(`${ed} :is(${targets.join(',')}){cursor:pointer !important}`);
   return rules.join('\n');
 }
