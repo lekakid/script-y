@@ -11,7 +11,7 @@ src/
 │  ├─ index.ts        # 기능 레지스트리 배열
 │  ├─ downloader/
 │  ├─ layout/         # 화면 폭·메뉴·사이드바·액션 바 숨김(css.ts, options.ts, edit-mode.ts)
-│  ├─ feed-filter/    # 광고·팔로우 추천·인증 계정 게시물 거르기(css.ts, users.ts, verified.ts)
+│  ├─ feed-filter/    # 광고·팔로우 추천·인증 계정·키워드 게시물 거르기(css.ts, users.ts, verified.ts, keywords.ts, tweets.ts)
 │  └─ convenience/    # 편의 기능: 공유 버튼 우클릭 링크 복사, 프로필 미디어 탭 사진 먼저 보기(share-copy.ts, media-photo.ts, media-route.ts)
 ├─ core/              # 기능 시스템: feature, registry, events, settings
 ├─ x/                 # X 사이트 지식: 후킹, 옵저버, 라우터, 셀렉터, 트윗 DOM, 제보용 진단(diagnostics)
@@ -71,7 +71,7 @@ export function defineFeature(feature: Feature): Feature;
 ### `src/core/settings.ts`
 ```ts
 // 기능별 설정 섹션 레지스트리. 기능은 setup에서 ctx.settings로 항목을 등록하고, 설정 패널이 읽어 그린다. 기능이 정리되면 섹션도 사라진다.
-export interface TextSettingOptions { key: string; label: string; default: string; hint?: string; preview?: (value: string) => string; onChange?: (value: string) => void; }
+export interface TextSettingOptions { key: string; label: string; default: string; hint?: string; multiline?: boolean; preview?: (value: string) => string; onChange?: (value: string) => void; }
 export interface ActionSettingOptions { label: string; confirm?: string; description?: string; prominent?: boolean; closePanel?: boolean; group?: string; badge?: () => string; tone?: 'default' | 'danger'; run: () => void | Promise<void>; }
 export interface ToggleSettingOptions { key: string; label: string; default: boolean; hint?: string; group?: string; layout?: 'grid'; collapsesGroup?: boolean; onChange?: (value: boolean) => void; }
 export interface SelectSettingOptions { key: string; label: string; default: string; options: { value: string; label: string }[]; hint?: string; group?: string; display?: 'list' | 'segmented'; onChange?: (value: string) => void; }
@@ -198,7 +198,7 @@ export function mountLauncher(features: Feature[], onOpen: (features: Feature[])
 export function unmountLauncher(): void;     // 버튼 제거, 재마운트 가능 상태로
 
 // settings-panel.ts — 탭형 대화상자: 왼쪽 탭(위 레이아웃 고정 · 가운데 `.y-tabscroll`만 스크롤하는 나머지 기능 탭(켜짐 표시) · 아래 '스크립트 정보' 탭 고정; 좁은 화면(≤499px)은 nav가 왼쪽 서랍이 되어 머리의 메뉴 버튼으로 열고 탭 선택·막 클릭·Esc로 닫음(서랍이 열려 있으면 Esc는 서랍만 닫음), 방향키 순서는 레이아웃→기능→정보). '스크립트 정보'는 Feature가 아닌 패널 자체 탭(켜짐 점·켜기 스위치 없음, 이름·버전·스크립트 관리자·기능 켜짐 수를 getScriptInfo/isFeatureEnabled로 표시, 모르는 값은 '알 수 없음'). 기능 탭의 오른쪽 머리에 이름·description·기능 켜기 스위치(setFeatureEnabled),
-//   본문에 그 기능의 섹션(getSettingsSections). range 항목은 블록 배치(윗줄 라벨 + 오른쪽 현재 값, 아래 `<input type=range>`가 values 인덱스를 오감, aria-valuetext=표시 문자열; `input`은 표시만, `change`에서 writeRange 저장). 아래 막대에 "새로고침 후 반영" 안내 + 새로고침 버튼. 꺼진 기능 탭은 빈 상태 안내
+//   본문에 그 기능의 섹션(getSettingsSections). range 항목은 블록 배치(윗줄 라벨 + 오른쪽 현재 값, 아래 `<input type=range>`가 values 인덱스를 오감, aria-valuetext=표시 문자열; `input`은 표시만, `change`에서 writeRange 저장). text 항목은 기본이 한 줄 `<input>`(Enter로 저장)이고 `multiline: true`면 `<textarea rows=5>`(Enter는 줄바꿈, Ctrl/Meta+Enter·change·blur로 저장, '저장됨'·'기본값'은 입력란 아래 줄). 아래 막대에 "새로고침 후 반영" 안내 + 새로고침 버튼. 꺼진 기능 탭은 빈 상태 안내
 export function openSettingsPanel(features: Feature[], featureId?: string): void; // featureId: 처음 열 탭(없으면 첫 기능, 'about'이면 스크립트 정보)
 export function closeSettingsPanel(): void;  // 열린 패널 닫기
 //   '스크립트 정보' 탭 아래에 '리포트 모드' 그룹(토글, setReportMode 호출 후 renderBody(true)). 켜져 있으면 프론트엔드(detectFrontend)·선택자 점검(0개 일치 수와 이름, '점검 결과 복사' = buildReport() 복사)·'선택자 복사 시작'(패널을 닫고 startPicker)을 추가로 보여 준다
@@ -337,7 +337,7 @@ export function downloadTweet(t: TweetMedia, template: string, opts?: DownloadOp
 
 ## feed-filter 기능 내부 계약 (`src/features/feed-filter/`)
 
-`defineFeature({ id: 'feedFilter', name: '피드 필터', defaultEnabled: true })`. 타임라인에서 광고·팔로우 추천·인증(파란 마크) 계정 게시물을 걸러낸다. layout 코드는 import하지 않는다.
+`defineFeature({ id: 'feedFilter', name: '피드 필터', defaultEnabled: true })`. 타임라인에서 광고·팔로우 추천·인증(파란 마크) 계정·키워드가 들어간 게시물을 걸러낸다. layout 코드는 import하지 않는다.
 
 ```ts
 // css.ts
@@ -356,6 +356,15 @@ export interface VerifiedOptions { enabled: boolean; maxFollowers: number | null
 export function shouldHide(input: { badge: boolean; user?: UserInfo; opts: VerifiedOptions }): 'hide' | 'show' | 'unknown';
 export const LIMIT_ALL = -1;                                       // 슬라이더 '모두 숨김' 값(Infinity는 JSON 저장 불가)
 export function formatFollowerLimit(n: number): string;   // 0 → '꺼 둠', LIMIT_ALL → '모두', 그 외 '<n> 미만'(만·천 단위 정수면 'N만'/'N천', 아니면 숫자)
+// keywords.ts (순수 함수)
+export function normalizeText(s: string): string;                  // NFKC + toLowerCase
+export function parseKeywords(raw: string): string[];              // 줄(\r\n 포함) 단위, trim, 빈 줄 제거, 정규화 기준 중복 제거. 반환값은 정규화된 키워드
+export function matchKeyword(text: string, keywords: string[]): string | null;  // 정규화한 text에 부분 일치하는 첫 키워드(keywords는 parseKeywords 결과), 없으면 null
+// tweets.ts
+export interface TweetText { text: string; quotedId: string | null; }
+export function parseTweets(json: unknown): Map<string, TweetText>;  // 키: rest_id. 본문을 못 얻은 노드는 제외
+export class TweetStore { ingest(json): void; get(id): TweetText | undefined; size; clear(); }  // 최대 5000개, 오래된 것부터 제거, 본문 없는 노드는 기존 값을 덮지 않음
+export const tweetStore: TweetStore;
 ```
 
 - CSS: `html[data-y-feed-hide-ads] <adCell>`, `html[data-y-feed-hide-wtf] <whoToFollowCell>`, `main ul > li[data-index]:has(article[data-y-feed-hidden])`에 `COLLAPSE`. 타임라인이 가상 스크롤(li가 absolute + translateY)이라 display:none/height:0이면 크기를 다시 재지 않아 빈 공간이 남고, 1px이면 재측정되어 빈자리가 사라진다. 가상 스크롤이 li를 재활용하므로 인증 숨김 표시는 li가 아니라 article에 붙인다. 편집 모드(빗금 표시)는 없다.
@@ -363,7 +372,11 @@ export function formatFollowerLimit(n: number): string;   // 0 → '꺼 둠', LI
 - 사용자 정보: `x:graphql`(operation `'ssr'` 포함) json을 재귀 탐색해 `__typename === 'User'`이고 `core.screen_name`이 있는 노드에서 `verification.is_blue_verified`·`verification.verified_type`·`relationship_counts.followers`·`relationship_perspectives.following`을 뽑는다. 새 정보에 followers가 없으면 기존 값을 덮지 않고, verification·perspectives 객체가 없으면 기존 blue·type·following을 보존한다.
 - 판정 규칙(`shouldHide`): enabled 아니면 show → DOM에 파란 배지 없으면 show → `user.type`이 있으면(기업·정부) show → exceptFollowing이면 user 없음 unknown, following이면 show → maxFollowers null이면 hide → followers 모름 unknown → followers < maxFollowers면 hide, 아니면 show. unknown은 일단 보여 두고 정보가 오면 다시 판정한다.
 - 동작: `x:tweet`마다 article 판정(작성자 = `getTweetAuthor`, 배지 = 인용 프레임 밖 작성자 영역의 `SEL_FEED.verifiedBadge`). 상세 화면 본문(URL의 status id == `getTweetId(article)`)은 제외. hide면 article에 `data-y-feed-hidden`. unknown은 pending에 두고 `x:graphql`로 사용자 정보가 갱신되면 pending(연결된 것만)을 다시 판정. 설정 `onChange`와 `x:route`는 처리한 article 전체를 다시 판정한다(연결이 끊긴 것은 버림). 정리 시 style·html 속성·article 속성·구독을 모두 제거한다.
-- 한계: 팔로워 수는 X 응답 데이터에서만 얻고 응답 시점의 값이며 메모리에만 최대 5000명을 둔다. 모르면 보여 둔다. 재게시는 원작자 기준으로 판정하고 인용 트윗 작성자는 판정하지 않는다. 광고 게시물은 작성 시각 링크가 없어 `x:tweet`이 발행되지 않으므로 인증 판정 대상이 아니다(광고 숨김으로 가린다).
+- 키워드 설정(소제목 '키워드', 인증 계정 항목 뒤): `keywordsQuoted`(toggle, group '키워드', 기본 true, '인용된 게시물 본문도 검사'), `keywords`(text, `multiline`, 기본 ''. 한 줄에 키워드 하나). text 항목은 group이 없어 소제목을 그리지 않으므로 토글을 먼저 등록한다. 키워드 파싱은 저장 문자열이 바뀔 때만 다시 한다(캐시).
+- 본문 수집: `x:graphql` json을 재귀 탐색해 `__typename === 'Tweet'`이고 `rest_id`가 숫자 문자열인 노드에서 본문을 뽑는다. 우선순위는 `note_tweet.note_tweet_results.result.text`(긴 글 전체) → `details.full_text` → `legacy.full_text`. `quoted_tweet_results.result`(TweetWithVisibilityResults면 `.tweet`)의 `rest_id`는 quotedId. 재게시 노드의 본문은 "RT @user: …"로 잘려 있지만 원 게시물이 `legacy.retweeted_status_results.result`에 별도 Tweet 노드로 있어 함께 수집되고, `getTweetId(article)`가 원 게시물 id를 돌려주므로 원 게시물 본문으로 판정된다.
+- 키워드 판정: 키워드가 없으면 show → `tweetStore.get(getTweetId(article))`가 없으면 unknown → 본문 일치 hide → `keywordsQuoted`이면 인용 id(저장된 quotedId, 없으면 `getQuotedTweet(article)?.id`)가 있을 때 그 본문이 없으면 unknown, 일치하면 hide → show.
+- 판정 합치기: 상세 화면 본문은 항상 show. 그 밖에는 인증 판정과 키워드 판정 중 하나라도 hide면 hide, 아니면 하나라도 unknown이면 unknown(pending), 아니면 show. `x:graphql`마다 `userStore`와 `tweetStore`를 갱신하고 pending을 다시 판정한다.
+- 한계: 키워드는 본문을 모르면 보여 둔다. t.co 단축 주소는 원래 URL로 펼치지 않고(본문의 `https://t.co/…` 그대로 검사), 표시 이름·사용자 이름은 검사하지 않는다. 팔로워 수는 X 응답 데이터에서만 얻고 응답 시점의 값이며 메모리에만 최대 5000명을 둔다. 모르면 보여 둔다. 재게시는 원작자 기준으로 판정하고 인용 트윗 작성자는 판정하지 않는다. 광고 게시물은 작성 시각 링크가 없어 `x:tweet`이 발행되지 않으므로 인증 판정 대상이 아니다(광고 숨김으로 가린다).
 
 ## convenience 기능 내부 계약 (`src/features/convenience/`)
 
