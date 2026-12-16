@@ -12,7 +12,7 @@ src/
 │  ├─ downloader/
 │  ├─ layout/         # 화면 폭·메뉴·사이드바·액션 바 숨김(css.ts, options.ts, edit-mode.ts)
 │  ├─ feed-filter/    # 광고·팔로우 추천·인증 계정·키워드 게시물 거르기(css.ts, users.ts, verified.ts, keywords.ts, tweets.ts)
-│  └─ convenience/    # 편의 기능: 공유 버튼 우클릭 링크 복사, 프로필 미디어 탭 사진 먼저 보기(share-copy.ts, media-photo.ts, media-route.ts)
+│  └─ convenience/    # 편의 기능: 공유 버튼 우클릭 링크 복사, 프로필 미디어 탭 사진 먼저 보기, 미디어 마우스 끌어 넘기기(share-copy.ts, media-photo.ts, media-route.ts, media-drag.ts, feed-drag.ts, drag-common.ts, media-drag-math.ts; 테스트는 tests/media-drag-math.test.ts)
 ├─ core/              # 기능 시스템: feature, registry, events, settings
 ├─ x/                 # X 사이트 지식: 후킹, 옵저버, 라우터, 셀렉터, 트윗 DOM, 제보용 진단(diagnostics)
 ├─ lib/               # 사이트 무관 유틸: storage, menu, style, toast, log, script-info, selector-path
@@ -168,7 +168,7 @@ export function drainEarlyBuffer(): void;
 //   SEL_FEED는 feed-filter용: cell(타임라인 셀)·adCell·whoToFollowCell·verifiedBadge(작성자 영역 `[id$="-author"]` 안의 파란 인증 아이콘 `use[href="#icon-verified-premium-color"]`; 금색 business·회색 정부 아이콘은 대상 아님)
 //   SEL.shareButton — 액션 바 공유 버튼(`[role="group"] button[data-engagement-action="share"]`, 왼쪽 클릭은 X 공유 메뉴)
 //   (SSR script는 셀렉터가 아니라 src 없는 script 전체를 보고 hasSsrData로 거른다)
-//   SEL_MEDIA_VIEWER — 미디어 보기 모달: surface(모달 표면), toolbar(오른쪽 위 » 버튼을 감싼 div, 클래스 기반)
+//   SEL_MEDIA_VIEWER — 미디어 보기 모달: surface(모달 표면), toolbar(오른쪽 위 » 버튼을 감싼 div, 클래스 기반), carousel(슬라이드 캐러셀 `[role="group"][aria-roledescription]`, 값은 언어별이라 보지 않음), carouselList(캐러셀 바로 아래 `[role="list"]`, X가 transform으로 이동시키며 자식은 role=listitem)
 // tweet.ts
 export function getTweetId(article: HTMLElement): string | null;      // time을 감싼 a[href*="/status/"]
 export function getTweetAuthor(article: HTMLElement): string | null;  // screen_name (@ 없이)
@@ -382,11 +382,16 @@ export const tweetStore: TweetStore;
 
 `defineFeature({ id: 'convenience', name: '편의 기능', defaultEnabled: true })`. 하위 기능마다 `start()`가 정리 함수를 반환하고, `index.ts`가 토글 `onChange`로 즉시 켜고 끈다. 기능 정리 시 둘 다 정리한다. 이전 `shareCopy` 저장값은 이전하지 않는다.
 
-- 저장 키(ctx.storage, toggle, 기본 true): `shareCopy`('공유 버튼을 우클릭하면 링크 복사'), `mediaPhotoFirst`('프로필 미디어 탭에서 사진 먼저 보기').
+- 저장 키(ctx.storage, toggle, 기본 true): `shareCopy`('공유 버튼을 우클릭하면 링크 복사'), `mediaPhotoFirst`('프로필 미디어 탭에서 사진 먼저 보기'), `mediaDrag`('미디어를 마우스로 끌어 넘기기', 미디어 보기와 피드 둘 다 켜고 끔).
 - `shareCopy`(`share-copy.ts`): 문서 캡처 단계 `contextmenu` 리스너 하나. 대상이 `SEL.shareButton` 안이고 인용 프레임 밖이면 `closest(SEL.tweet)` 게시물의 `tweetUrl(article)`(`https://x.com/<getTweetAuthor>/status/<getTweetId>`, 못 얻으면 null)을 구한다. 주소가 있으면 `preventDefault`·`stopPropagation` 후 `navigator.clipboard.writeText`, 결과 토스트('링크를 복사했어요.' / '링크를 복사하지 못했어요.'). 주소가 없으면 브라우저 기본 메뉴를 그대로 둔다. 재게시는 원 게시물 링크. 정리 시 리스너만 제거.
 - `mediaPhotoFirst`(`media-photo.ts`, 경로 판정은 순수 함수 `media-route.ts`): X 프로필 미디어 탭은 주소로 보기를 구분한다(동영상 `/<user>/media`, 사진 `?filter=photo`, 생방송 `?filter=live`; 선택은 저장되지 않음). `x:route`에서 `pathname`이 `/<user>/media`(끝 슬래시 허용, 예약 경로 `i`·`home`·`explore`·`notifications`·`messages`·`settings`·`search`·`compose` 등 제외)이고 `filter`가 없고 `prev`가 없거나 `prev.pathname`과 다를 때만 사진으로 전환한다. 같은 경로 안의 변경(드롭다운에서 동영상 재선택)은 건드리지 않는다.
 - 전환: `unsafeWindow.history.replaceState(state, '', 기존 search·hash 보존 + filter=photo)` 후 `unsafeWindow.dispatchEvent(new PopStateEvent('popstate'))`로 X 라우터가 새로고침 없이 전환하게 한다. `router.ts` check 재진입을 피하려고 다음 틱(`setTimeout 0`)에 실행하고, 그 사이 주소가 바뀌었거나 정리됐으면 취소한다. 첫 로드(`prev` null)는 하이드레이션 전이라 선택된 드롭다운 탭(`[role="tab"][aria-selected="true"][aria-haspopup]`)이 DOM에 나타날 때까지 MutationObserver로 기다린 뒤 전환한다(최대 15초, 대기 중 주소가 바뀌거나 정리되면 취소). 정리 시 구독·타이머·옵저버를 모두 해제.
 - 한계: 탭을 클릭해 들어가면 X가 동영상 목록을 먼저 한 번 요청한 뒤 전환되므로 잠깐 보일 수 있다. 동영상을 골라 본 뒤 다른 페이지에 갔다 오면 다시 사진으로 열린다.
+- `mediaDrag`(`media-drag.ts`, 순수 함수 `media-drag-math.ts`의 `decideSlide`·`applyResistance`·`isHorizontalDrag`): 미디어 보기 캐러셀(`SEL_MEDIA_VIEWER.carousel`)을 마우스로 끌어 넘긴다. 문서 캡처 `pointerdown`(mouse·왼쪽 버튼, 슬라이드 2장 이상, button·a·input·video·slider 위가 아님, 현재 슬라이드가 확대 상태가 아님)에서 시작해 document 캡처 `pointermove`로 추적한다(`setPointerCapture` 미사용). 가로로 5px를 넘고 가로 이동이 세로 이상일 때 끌기가 시작되며 X 목록의 끌기 변수 `--pager-drag-offset`(목록 transform이 `translateX(calc(-N*100% + var(--pager-drag-offset, 0px)))`)에 dx를 넣는다(X가 관리하는 `transform`은 건드리지 않음). 끄는 동안 목록 인라인 `transition`을 `none`으로 두고(X가 버튼 이동 뒤 남기는 750ms 전환 때문에 늦게 따라오지 않게) 원래 값을 기억한다. 갈 수 없는 쪽은 dx*0.3 저항. 놓을 때(`pointerup`·`pointercancel`·창 blur) |dx| ≥ 폭*0.2, 또는 최근 100ms 속도 ≥ 0.5px/ms이고 |dx| ≥ 30px면 방향의 이전·다음 버튼을 `.click()`한다. 이전·다음 버튼은 aria-label 대신 캐러셀 안·슬라이드 밖 button의 가로 중심(왼쪽/오른쪽 절반)으로 가르며, `visibility: hidden`인 버튼(첫·마지막 장)은 없는 것으로 본다. 넘길 때는 transition을 원래 값으로 돌리고 버튼을 누른 뒤, 목록 style을 MutationObserver로 지켜보다 X가 transform을 바꾸는 순간 같은 틱에 변수를 `0px`로 맞춘다(100ms 안에 바뀌지 않으면 변수만 0). 그러면 X 자신의 전환(750ms)이 끈 위치에서 다음 장까지 한 번에 이어져 되돌아감·지나침이 없다(우리 쪽에서 화면 위치를 보간·상쇄하면 X의 CSS 전환과 한 프레임씩 어긋나 튄다). 넘기지 않을 때는 `transform 300ms` 전환을 잠깐 걸고 변수를 0으로 돌린 뒤 끝나면 원래 transition을 복원한다. 다시 잡거나 정리하면 진행 중인 마무리를 즉시 끝낸다. 끌기 직후 첫 `click`은 캡처 단계에서 `preventDefault`·`stopPropagation`(모달 닫힘·확대 방지, 50ms 타이머 안전장치, 합성 버튼 클릭 뒤에 건다). 캐러셀 안 `dragstart`는 막는다. 커서는 addStyle로 `grab`, 끄는 중 `html[data-y-media-dragging]`로 `grabbing`·선택 방지. 터치·펜은 건드리지 않는다. 정리 시 리스너·style·속성·타이머·감시를 제거하고 변수(0px)·transition을 원래대로 둔다.
+- `mediaDrag` 한계: X가 `--pager-drag-offset` 이름을 바꾸면 끄는 중 따라오는 효과가 사라진다(넘김은 버튼이라 계속 동작). 비디오 슬라이드 위에서는 끌기를 시작하지 않는다(재생 컨트롤 보호). 커서 `grab`은 확대 중에도 표시된다.
+- `mediaDrag` 공용(`drag-common.ts`): 끄는 중 html 속성·CSS(`DRAGGING_ATTR`, `DRAGGING_CSS`), 속도 샘플(`pushSample`, `velocityOf` 최근 100ms px/ms), 끈 직후 click 한 번 차단 가드(`createClickGuard`, 50ms 안전 타이머). 미디어 보기·피드가 함께 쓴다.
+- `mediaDrag` 피드(`feed-drag.ts`, `startFeedDrag`, 순수 함수 `releaseSnap`·`stepSnap`·`nearestSnap`): 피드·상세·인용 게시물의 여러 장 미디어 가로 스크롤 상자를 끈다. 선택자 없이 계산된 스타일로 찾는다: `pointerdown` 대상에서 `article` 경계까지 올라가며 overflowX가 auto|scroll, `scroll-snap-type`에 x·both·inline, scrollWidth > clientWidth+1, 안에 `a[href*="/photo/"]`·`img[src*="/media/"]`·video가 있는 첫 조상. 미디어 보기 모달(`SEL_MEDIA_VIEWER.surface`) 안은 무시. mouse·왼쪽 버튼, button·input·video·slider·role=button 위가 아닐 때(a 링크는 허용), 동영상 슬라이드 위가 아닐 때만 시작. 가로 5px 초과·가로≥세로면 끌기 시작(세로가 먼저 크면 포기, 시작 전엔 preventDefault 안 함). 끄는 중 상자에 인라인 `scroll-snap-type: none`·`scroll-behavior: auto`를 걸고 `scrollLeft = 시작값 − dx`. 놓으면(`pointerup`·`pointercancel`·blur·buttons==0) 속도(튕김)는 보지 않고 스냅 위치를 정한다(`releaseSnap`): 직계 자식의 `scroll-snap-align`(start|center|end) 위치 중 놓은 위치에 가장 가까운 곳으로 가되, 기준(끌기 시작 위치, 정착 중에 다시 잡았으면 그 정착 목표)에서 끈 방향으로 최소 한 칸(`stepSnap`, 끝이면 머묾)은 간다. 천천히 두 칸 이상 끌었으면 그만큼 반영되고, 순이동 0이면 기준 위치. 그 위치로 `scrollTo({behavior:'smooth'})`하고, `scrollend`(안전 1.5초)에서 인라인 값을 원복한다(복원을 먼저 하면 snap이 즉시 다시 맞춰져 튄다. 같은 상자를 다시 잡으면 복원 없이 원래 값을 넘겨받는다). 끈 직후 click 한 번은 캡처 단계에서 차단하고, 상자 안 a·img의 `dragstart`는 항상 막는다. 그냥 클릭은 막지 않는다. 커서는 X의 `cursor-zoom-in`을 덮지 않고 끄는 중에만 `grabbing`. 정리 시 리스너·인라인 값·속성·타이머·style을 모두 원복.
+- `mediaDrag` 피드 한계: 스크롤 상자·스냅 정렬을 계산된 스타일로 추정하므로 X가 가로 스냅을 쓰지 않는 구조로 바꾸면 동작하지 않는다.
 
 ## 메타데이터
 `userscript.meta.ts`: `match` x.com·twitter.com, `'run-at': 'document-start'`, `connect: ['pbs.twimg.com', 'video.twimg.com']`.

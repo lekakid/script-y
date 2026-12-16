@@ -29,6 +29,10 @@ export const SEL_MEDIA_VIEWER = {
   surface: '[role="dialog"][data-slot="xds-modal-surface"]',
   /** 오른쪽 위 툴바: 오른쪽 칸을 접고 펴는 » 버튼을 감싼 div(클래스 기반) */
   toolbar: '[data-slot="xds-modal-surface"] div.absolute.end-0.top-0',
+  /** 슬라이드 캐러셀(role=group, aria-roledescription은 언어별이라 값은 보지 않음) */
+  carousel: '[data-slot="xds-modal-surface"] [role="group"][aria-roledescription]',
+  /** 캐러셀의 슬라이드 목록(X가 transform으로 이동시킴, 자식은 role=listitem) */
+  carouselList: '[data-slot="xds-modal-surface"] [role="group"][aria-roledescription] > [role="list"]',
 } as const;
 
 /**
