@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TweetStore, parseTweets } from './tweets';
+import { TweetStore, parseTweets } from '@/features/feed-filter/tweets';
 
 const tw = (id: string, extra: Record<string, unknown> = {}) => ({ __typename: 'Tweet', rest_id: id, ...extra });
 

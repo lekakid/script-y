@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchKeyword, normalizeText, parseKeywords } from './keywords';
+import { matchKeyword, normalizeText, parseKeywords } from '@/features/feed-filter/keywords';
 
 describe('parseKeywords', () => {
   it('줄 나누기·trim·빈 줄 제거(CRLF 포함)', () => {
