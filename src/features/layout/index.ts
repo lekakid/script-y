@@ -78,9 +78,9 @@ export default defineFeature({
       group: '화면 폭',
       onChange,
     });
-    ctx.settings.toggle({ key: 'hideRight', label: '오른쪽 사이드바 숨기기', default: false, group: '화면 폭', onChange });
+    ctx.settings.toggle({ key: 'hideRight', label: '사이드바 전체 숨기기', default: false, group: '오른쪽 사이드바', collapsesGroup: true, onChange });
     for (const a of ASIDE_ITEMS) {
-      ctx.settings.toggle({ key: `aside.${a.id}`, label: a.label, default: false, group: '오른쪽 사이드바에서 숨기기', layout: 'grid', onChange });
+      ctx.settings.toggle({ key: `aside.${a.id}`, label: a.label, default: false, group: '오른쪽 사이드바', layout: 'grid', onChange });
     }
     for (const n of NAV_ITEMS) {
       ctx.settings.toggle({ key: `nav.${n.id}`, label: n.label, default: false, group: '왼쪽 메뉴에서 숨기기', layout: 'grid', onChange });

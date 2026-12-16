@@ -51,6 +51,12 @@ button{font:inherit;color:inherit}
 .y-grp{margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .y-gh+.y-grp{margin-top:0}
 .y-grp>*+*{border-top:1px solid var(--line)}
+.y-fold{display:grid;grid-template-rows:1fr;transition:grid-template-rows .2s ease}
+.y-fold>div{overflow:hidden;min-height:0}
+.y-fold>div>*+*{border-top:1px solid var(--line)}
+.y-fold.y-folded{grid-template-rows:0fr}
+.y-grp>.y-fold.y-folded{border-top-color:transparent}
+@media (prefers-reduced-motion:reduce){.y-fold{transition:none}}
 .y-row{display:flex;align-items:center;gap:12px;padding:11px 14px;font-size:14px}
 .y-row.y-blk{display:block}
 .y-val{flex:none;max-width:60%;color:var(--sub);text-align:right;word-break:break-all}

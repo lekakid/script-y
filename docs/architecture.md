@@ -71,12 +71,13 @@ export function defineFeature(feature: Feature): Feature;
 // 기능별 설정 섹션 레지스트리. 기능은 setup에서 ctx.settings로 항목을 등록하고, 설정 패널이 읽어 그린다. 기능이 정리되면 섹션도 사라진다.
 export interface TextSettingOptions { key: string; label: string; default: string; hint?: string; preview?: (value: string) => string; onChange?: (value: string) => void; }
 export interface ActionSettingOptions { label: string; confirm?: string; description?: string; prominent?: boolean; closePanel?: boolean; group?: string; badge?: () => string; tone?: 'default' | 'danger'; run: () => void | Promise<void>; }
-export interface ToggleSettingOptions { key: string; label: string; default: boolean; hint?: string; group?: string; layout?: 'grid'; onChange?: (value: boolean) => void; }
+export interface ToggleSettingOptions { key: string; label: string; default: boolean; hint?: string; group?: string; layout?: 'grid'; collapsesGroup?: boolean; onChange?: (value: boolean) => void; }
 export interface SelectSettingOptions { key: string; label: string; default: string; options: { value: string; label: string }[]; hint?: string; group?: string; display?: 'list' | 'segmented'; onChange?: (value: string) => void; }
 export interface RangeSettingOptions { key: string; label: string; default: number; values: number[]; format?: (value: number) => string; hint?: string; group?: string; onChange?: (value: number) => void; }
 export interface SettingsApi { text(opts: TextSettingOptions): void; action(opts: ActionSettingOptions): void; toggle(opts: ToggleSettingOptions): void; select(opts: SelectSettingOptions): void; range(opts: RangeSettingOptions): void; }
 // group: 같은 섹션 안에서 항목을 묶는 소제목. 패널은 직전 항목과 group이 다르고 group이 있으면 그 앞에 소제목을 그린다.
 // toggle layout:'grid' — 같은 group 안에서 이어진 grid 토글끼리 2열로 배치(짧은 라벨용). select display:'segmented' — 이어 붙인 버튼 막대.
+// toggle collapsesGroup — 켜져 있는 동안 같은 group에서 뒤따르는 항목(grid 포함)을 접는다(`div.y-fold.y-folded` + `inert`, 저장값은 그대로). 토글을 누르면 즉시 접고 펼친다. group이 바뀌거나 prominent action이 나오면 접기 범위도 끝난다.
 // action prominent — 강조 카드(설명 + 버튼), closePanel — run 전에 패널을 닫음.
 // range — values 목록(슬라이더 눈금 순서)에서 값 하나를 고르는 슬라이더. 저장은 값 자체(숫자). format이 없으면 String(value)로 표시.
 // toggle/select/range는 바꾸는 즉시 저장하고 onChange를 부른다(저장 버튼 없음, 기능 켜기/끄기와 달리 새로고침 불필요).
@@ -295,7 +296,7 @@ export function downloadTweet(t: TweetMedia, template: string, opts?: DownloadOp
 | `data-y-layout-hide-action` | 공백 구분 버튼 id 목록 | 게시물 액션 바의 해당 버튼(답글·재게시·마음에 들어요·북마크·공유·Grok 설명) 숨김 |
 
 - 설정 저장 키(ctx.storage): `width`(select), `hideRight`, `aside.<id>`, `nav.<id>`, `action.<id>`.
-- 설정 패널: 맨 위 강조 액션 '편집 시작'(closePanel), 폭은 segmented, 메뉴 토글은 라벨이 메뉴 이름뿐인 grid(그룹 '왼쪽 메뉴에서 숨기기').
+- 설정 패널: 맨 위 강조 액션 '편집 시작'(closePanel), 폭은 segmented, 메뉴 토글은 라벨이 메뉴 이름뿐인 grid(그룹 '왼쪽 메뉴에서 숨기기'). 그룹 '오른쪽 사이드바'는 맨 위 '사이드바 전체 숨기기'(`hideRight`, collapsesGroup)와 그 아래 블록 토글 grid(`aside.<id>`)로 이루어지며, 전체 숨기기가 켜지면 블록 토글이 접힌다.
 
 ### 화면 편집 모드 (`edit-mode.ts`)
 `startEditMode(opts): () => void` — 실제 x.com 화면에서 숨길 요소를 눌러 고르고 타임라인 폭을 끌어서 정한다. 반환값은 즉시 종료(정리) 함수. 부르기 전에 index.ts가 앱 프레임(`appFrame`)을 확인하고, 없으면 시작하지 않고 오류 토스트를 띄운 뒤 설정 패널(`ui:open-settings { featureId: 'layout' }`)을 다시 연다.

@@ -112,7 +112,7 @@ function switchBtn(label: string, checked: boolean, small: boolean, onChange: (v
   return b;
 }
 
-function renderToggle(item: ToggleItem, small: boolean): HTMLElement {
+function renderToggle(item: ToggleItem, small: boolean, onToggle?: (v: boolean) => void): HTMLElement {
   const row = el('div', 'y-row');
   const t = el('div', 'y-t');
   t.append(el('div', undefined, item.label));
@@ -121,12 +121,14 @@ function renderToggle(item: ToggleItem, small: boolean): HTMLElement {
     t,
     switchBtn(item.label, readToggle(item), small, (v) => {
       writeToggle(item, v);
+      onToggle?.(v);
     }),
   );
   return row;
 }
 
 let selectSeq = 0;
+let foldSeq = 0;
 
 function renderSelect(item: SelectItem): HTMLElement {
   const cur = readSelect(item);
@@ -297,10 +299,13 @@ function renderItems(body: HTMLElement, items: SettingsItem[]): void {
   let box: HTMLElement | null = null;
   let grid: HTMLElement | null = null;
   let prevGroup: string | undefined;
+  // collapsesGroup 토글 뒤 같은 상자의 후속 항목을 담는 접기 래퍼의 내부 요소
+  let foldInner: HTMLElement | null = null;
   for (const item of items) {
     if (item.kind === 'action' && item.prominent) {
       box = null;
       grid = null;
+      foldInner = null;
       body.append(renderAction(item));
       continue;
     }
@@ -310,18 +315,42 @@ function renderItems(body: HTMLElement, items: SettingsItem[]): void {
       box = el('div', 'y-grp');
       body.append(box);
       grid = null;
+      foldInner = null;
     }
     prevGroup = group;
+    const parent: HTMLElement = foldInner ?? box;
     if (item.kind === 'toggle' && item.layout === 'grid') {
       if (!grid) {
         grid = el('div', 'y-grid');
-        box.append(grid);
+        parent.append(grid);
       }
       grid.append(renderToggle(item, true));
       continue;
     }
     grid = null;
-    box.append(
+    if (item.kind === 'toggle' && item.collapsesGroup) {
+      const fold = el('div', 'y-fold');
+      fold.id = `y-fold-${foldSeq++}`;
+      const inner = el('div');
+      fold.append(inner);
+      const setFolded = (on: boolean) => {
+        fold.classList.toggle('y-folded', on);
+        if (on) {
+          fold.setAttribute('inert', '');
+          fold.setAttribute('aria-hidden', 'true');
+        } else {
+          fold.removeAttribute('inert');
+          fold.removeAttribute('aria-hidden');
+        }
+      };
+      setFolded(readToggle(item));
+      const row = renderToggle(item, false, setFolded);
+      row.querySelector('.y-sw')?.setAttribute('aria-controls', fold.id);
+      parent.append(row, fold);
+      foldInner = inner;
+      continue;
+    }
+    parent.append(
       item.kind === 'text'
         ? renderText(item)
         : item.kind === 'toggle'

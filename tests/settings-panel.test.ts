@@ -162,3 +162,71 @@ describe('설정 패널', () => {
     expect(qa('.y-overlay')).toHaveLength(0);
   });
 });
+
+describe('설정 패널: collapsesGroup 접기', () => {
+  const f = feat('pf', '기능 F');
+  let s: ScopedStorage & { m: Map<string, unknown> };
+  let h: ReturnType<typeof createSettings>;
+
+  const setup = (stored?: boolean) => {
+    s = memStorage();
+    if (stored !== undefined) s.m.set('all', stored);
+    h = createSettings('pf', '기능 F', s);
+    h.api.toggle({ key: 'all', label: '전체', default: false, group: '사이드바', collapsesGroup: true });
+    h.api.toggle({ key: 'b1', label: 'B1', default: false, group: '사이드바', layout: 'grid' });
+    h.api.toggle({ key: 'b2', label: 'B2', default: false, group: '사이드바', layout: 'grid' });
+    h.api.toggle({ key: 'other', label: '다른', default: false, group: '다른 그룹' });
+  };
+
+  afterEach(() => {
+    closeSettingsPanel();
+    h.dispose();
+  });
+
+  it('저장값이 켜져 있으면 처음부터 접히고 inert', () => {
+    setup(true);
+    openSettingsPanel([f], 'pf');
+    const fold = q('.y-fold');
+    expect(fold.classList.contains('y-folded')).toBe(true);
+    expect(fold.hasAttribute('inert')).toBe(true);
+    expect(fold.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('스위치 클릭으로 접고 펼치며 저장한다', () => {
+    setup(false);
+    openSettingsPanel([f], 'pf');
+    const fold = q('.y-fold');
+    const sw = q('.y-body .y-sw');
+    expect(sw.getAttribute('aria-controls')).toBe(fold.id);
+    expect(fold.classList.contains('y-folded')).toBe(false);
+    expect(fold.hasAttribute('inert')).toBe(false);
+    sw.click();
+    expect(s.m.get('all')).toBe(true);
+    expect(fold.classList.contains('y-folded')).toBe(true);
+    expect(fold.hasAttribute('inert')).toBe(true);
+    sw.click();
+    expect(s.m.get('all')).toBe(false);
+    expect(fold.classList.contains('y-folded')).toBe(false);
+    expect(fold.hasAttribute('inert')).toBe(false);
+    expect(fold.hasAttribute('aria-hidden')).toBe(false);
+  });
+
+  it('group이 다른 다음 항목은 래퍼 밖에 있다', () => {
+    setup(false);
+    openSettingsPanel([f], 'pf');
+    const fold = q('.y-fold');
+    const labels = qa('.y-t > div').map((e) => e.textContent);
+    expect(labels).toEqual(['전체', 'B1', 'B2', '다른']);
+    const other = qa('.y-row').find((r) => r.textContent === '다른')!;
+    expect(fold.contains(other)).toBe(false);
+    expect(fold.querySelectorAll('.y-row')).toHaveLength(2);
+  });
+
+  it('래퍼 안 grid 토글도 저장한다', () => {
+    setup(false);
+    openSettingsPanel([f], 'pf');
+    expect(qa('.y-fold .y-grid')).toHaveLength(1);
+    q('.y-fold .y-grid .y-sw').click();
+    expect(s.m.get('b1')).toBe(true);
+  });
+});

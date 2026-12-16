@@ -48,6 +48,8 @@ export interface ToggleSettingOptions {
   group?: string;
   /** 'grid'면 같은 group 안에서 이어진 grid 항목끼리 2열로 배치(짧은 라벨용) */
   layout?: 'grid';
+  /** true면 이 토글이 켜져 있는 동안 같은 group에서 뒤따르는 항목을 접는다(설정값은 그대로 둔다) */
+  collapsesGroup?: boolean;
   /** 저장 직후 호출 */
   onChange?: (value: boolean) => void;
 }
