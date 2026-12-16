@@ -1,5 +1,7 @@
 import { defineFeature } from '../../core/feature';
 import { addStyle } from '../../lib/style';
+import { toast } from '../../lib/toast';
+import { SEL_LAYOUT } from '../../x/selectors';
 import { buildLayoutCss, layoutAttrs } from './css';
 import { startEditMode } from './edit-mode';
 import { ACTION_ITEMS, ASIDE_ITEMS, NAV_ITEMS, WIDTH_OPTIONS, type LayoutState } from './options';
@@ -51,6 +53,12 @@ export default defineFeature({
       closePanel: true,
       run: () => {
         if (stopEdit) return;
+        // 앱 프레임을 못 찾으면(화면 구조가 바뀌었거나 아직 안 그려짐) 시작하지 않고, 이미 닫힌 설정 패널을 다시 연다
+        if (!document.querySelector(SEL_LAYOUT.appFrame)) {
+          toast('화면 구조를 찾지 못해 편집 모드를 시작할 수 없어요.', { type: 'error' });
+          ctx.events.emit('ui:open-settings', { featureId: 'layout' });
+          return;
+        }
         stopEdit = startEditMode({
           storage,
           apply,

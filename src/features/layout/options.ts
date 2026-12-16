@@ -1,4 +1,4 @@
-import { SEL_LAYOUT as S } from '../../x/selectors';
+import { SEL_LAYOUT as S, X_PATH } from '../../x/selectors';
 
 /** 레이아웃 설정 항목 정의(메뉴·사이드바 블록·폭). 저장 키는 ctx.storage 기준. */
 
@@ -10,16 +10,16 @@ export interface NavItem {
 
 /** 왼쪽 메뉴에서 숨길 수 있는 항목(홈·프로필·더 보기는 대상 아님) */
 export const NAV_ITEMS: NavItem[] = [
-  { id: 'explore', label: '탐색하기', href: '/explore' },
-  { id: 'notifications', label: '알림', href: '/notifications' },
-  { id: 'connect', label: '팔로우', href: '/i/connect_people' },
-  { id: 'chat', label: '채팅', href: '/i/chat' },
-  { id: 'calls', label: '통화', href: '/i/calls' },
-  { id: 'grok', label: 'Grok', href: '/i/grok' },
-  { id: 'history', label: '북마크', href: '/i/history' },
-  { id: 'studio', label: '크리에이터 스튜디오', href: '/i/jf/creators/studio' },
-  { id: 'articles', label: '아티클', href: '/compose/articles' },
-  { id: 'premium', label: 'Premium', href: '/i/premium_sign_up' },
+  { id: 'explore', label: '탐색하기', href: X_PATH.explore },
+  { id: 'notifications', label: '알림', href: X_PATH.notifications },
+  { id: 'connect', label: '팔로우', href: X_PATH.connect },
+  { id: 'chat', label: '채팅', href: X_PATH.chat },
+  { id: 'calls', label: '통화', href: X_PATH.calls },
+  { id: 'grok', label: 'Grok', href: X_PATH.grok },
+  { id: 'history', label: '북마크', href: X_PATH.history },
+  { id: 'studio', label: '크리에이터 스튜디오', href: X_PATH.studio },
+  { id: 'articles', label: '아티클', href: X_PATH.articles },
+  { id: 'premium', label: 'Premium', href: X_PATH.premium },
 ];
 
 export interface AsideItem {

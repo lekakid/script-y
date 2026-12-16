@@ -154,7 +154,7 @@ export function startRouter(): void;
 //   선행 스크립트가 버리지 않고 late로 넘기면 같은 방식으로 x:graphql을 발행한다. 넘겨받은 뒤 새로 시작한 요청은 본체 가로채기만 맡아 중복되지 않는다
 export function drainEarlyBuffer(): void;
 
-// selectors.ts — 모든 DOM 셀렉터 상수. SEL_LAYOUT은 layout 기능용(앱 프레임·가운데 열·aside·사이드바 블록(검색창·Premium·트렌드·팔로우 추천·연관된 사람)·왼쪽 메뉴 링크(href 기준)·게시물 액션 바 버튼(actionItem(action)·actionBookmark(display:contents span을 감싼 div)·actionGrok)).
+// selectors.ts — 모든 DOM 셀렉터 상수. SEL_LAYOUT은 layout 기능용(앱 프레임·가운데 열·aside·사이드바 블록(검색창·Premium·트렌드·팔로우 추천·연관된 사람)·왼쪽 메뉴 링크(href 기준)·게시물 액션 바 버튼(actionItem(action)·actionBookmark(display:contents span을 감싼 div)·actionGrok(Grok 아이콘 svg의 `data-icon="icon-logo-grok"`을 가진 버튼))). `hrefIs(path)`: href가 path와 같거나 뒤에 `?`·`/`가 이어지는 링크 조건(`a` 바로 뒤에 붙여 씀, 스타일시트·`closest`·`querySelectorAll` 공용). `X_PATH`: 왼쪽 메뉴 등 X 자체 경로 상수(X가 경로를 바꾸면 UI 변경 시 여기서 재확인). navLink·asidePremium·asideTrends가 hrefIs를 쓴다.
 //   SEL_FEED는 feed-filter용: cell(타임라인 셀)·adCell·whoToFollowCell·verifiedBadge(작성자 영역 `[id$="-author"]` 안의 파란 인증 아이콘 `use[href="#icon-verified-premium-color"]`; 금색 business·회색 정부 아이콘은 대상 아님)
 //   SEL.shareButton — 액션 바 공유 버튼(`[role="group"] button[data-engagement-action="share"]`, 왼쪽 클릭은 X 공유 메뉴)
 //   (SSR script는 셀렉터가 아니라 src 없는 script 전체를 보고 hasSsrData로 거른다)
@@ -298,10 +298,10 @@ export function downloadTweet(t: TweetMedia, template: string, opts?: DownloadOp
 - 설정 패널: 맨 위 강조 액션 '편집 시작'(closePanel), 폭은 segmented, 메뉴 토글은 라벨이 메뉴 이름뿐인 grid(그룹 '왼쪽 메뉴에서 숨기기').
 
 ### 화면 편집 모드 (`edit-mode.ts`)
-`startEditMode(opts): () => void` — 실제 x.com 화면에서 숨길 요소를 눌러 고르고 타임라인 폭을 끌어서 정한다. 반환값은 즉시 종료(정리) 함수.
+`startEditMode(opts): () => void` — 실제 x.com 화면에서 숨길 요소를 눌러 고르고 타임라인 폭을 끌어서 정한다. 반환값은 즉시 종료(정리) 함수. 부르기 전에 index.ts가 앱 프레임(`appFrame`)을 확인하고, 없으면 시작하지 않고 오류 토스트를 띄운 뒤 설정 패널(`ui:open-settings { featureId: 'layout' }`)을 다시 연다.
 - 시작하면 `<html>`에 `data-y-layout-editing`을 붙인다. 편집 중에는 숨김 규칙이 꺼지고(`:not([data-y-layout-editing])`), 숨긴 대상은 반투명 + 빨간 빗금으로 보인다. 셀도 1px로 접지 않는다.
 - 대상 ↔ 설정 키: `nav.<id>` ↔ `navLink(href)`, `action.<id>` ↔ 액션 버튼 셀렉터(사이드바보다 우선), `aside.<id>` ↔ 블록 셀렉터(전체 aside보다 우선: 블록 위는 그 블록만, 블록 사이 빈 곳은 사이드바 전체), `hideRight` ↔ `aside`. 대상을 누르면 그 값을 뒤집어 저장하고 즉시 반영한다.
-- 문서 캡처 단계에서 click·pointerdown·mousedown·auxclick을 막아 x.com의 원래 동작(링크 이동 등)을 막는다. Y UI(`#y-root`) 안의 이벤트는 건드리지 않는다.
+- 문서 캡처 단계에서 click·pointerdown·pointerup·mousedown·mouseup·auxclick을 페이지 전체에서 막아 x.com의 원래 동작(링크 이동 등)을 막는다. 앱 프레임 밖에 포털로 뜨는 메뉴·팝오버도 포함. Y UI(`#y-root`) 안의 이벤트는 건드리지 않는다. 숨김 토글은 왼쪽 클릭이고 대상이 Element일 때만 한다.
 - 올려 둔 대상 표시, 폭 손잡이, 아래쪽 막대('변경 n개' · 되돌리기 · 완료)는 `getRoot()` shadow 안의 고정 레이어에 그린다(x.com DOM에 요소를 넣지 않음). 위치는 스크롤·resize에 rAF로 따라간다.
 - 폭 손잡이: `main` 오른쪽 끝. 끌면 가장 가까운 WIDTH_OPTIONS 단계로 붙고, 1000px 단계를 충분히 넘기면 `max`.
 - 되돌리기: 편집 시작 때의 값으로 복원. 완료·Esc: 종료 후 `ui:open-settings { featureId: 'layout' }`.

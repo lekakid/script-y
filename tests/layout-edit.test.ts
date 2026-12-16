@@ -78,15 +78,19 @@ describe('startEditMode', () => {
     stop();
   });
 
-  it('대상이 아닌 링크 클릭은 막기만 하고, 프레임 밖은 건드리지 않는다', () => {
+  it('대상이 아닌 링크와 앱 프레임 밖(포털 메뉴 등) 클릭은 막기만 하고 값을 바꾸지 않는다', () => {
     const storage = mkStorage();
     const apply = vi.fn();
     const stop = startEditMode({ storage, apply, onDone: vi.fn() });
     apply.mockClear();
-    expect(click(tweetLink).defaultPrevented).toBe(true);
-    expect(apply).not.toHaveBeenCalled();
-    expect(click(outside).defaultPrevented).toBe(false);
-    stop();
+    try {
+      expect(click(tweetLink).defaultPrevented).toBe(true);
+      expect(click(outside).defaultPrevented).toBe(true);
+      expect(apply).not.toHaveBeenCalled();
+      expect(storage.data).toEqual({});
+    } finally {
+      stop();
+    }
   });
 
   it('시작하면 editing 속성이 붙고 정리하면 사라지며 두 번 불러도 안전', () => {

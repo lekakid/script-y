@@ -67,7 +67,7 @@ function widthIndex(px: number): string {
   return best.value;
 }
 
-/** 화면 편집 모드를 시작한다. 반환값은 조용한 종료(정리) 함수(onDone을 부르지 않음). */
+/** 화면 편집 모드를 시작한다. 반환값은 조용한 종료(정리) 함수(onDone을 부르지 않음). 앱 프레임 확인은 호출하는 쪽(index.ts)이 한다. */
 export function startEditMode(opts: EditModeOptions): () => void {
   const { storage, apply, onDone } = opts;
   const html = document.documentElement;
@@ -204,11 +204,12 @@ export function startEditMode(opts: EditModeOptions): () => void {
   for (const type of BLOCKED) {
     listen(type, (e) => {
       if (inYui(e)) return;
-      const t = e.target;
-      if (!(t instanceof Element) || !t.closest(S.appFrame)) return;
+      // 앱 프레임 밖(body에 포털로 뜨는 메뉴·팝오버 등)도 막는다. Y UI만 예외
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (type === 'click' && (e as MouseEvent).button === 0) {
+      // 대상 판정은 Element일 때만(문서·윈도 같은 비요소 target은 막기만 하고 토글하지 않는다)
+      const t = e.target;
+      if (type === 'click' && (e as MouseEvent).button === 0 && t instanceof Element) {
         const hit = findTarget(t);
         if (hit) {
           const key = hit.key;

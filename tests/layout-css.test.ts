@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildLayoutCss, layoutAttrs } from '../src/features/layout/css';
 import { ASIDE_ITEMS, NAV_ITEMS, type LayoutState } from '../src/features/layout/options';
+import { SEL_LAYOUT } from '../src/x/selectors';
 
 const base: LayoutState = {
   width: '',
@@ -42,7 +43,7 @@ describe('buildLayoutCss', () => {
   const css = buildLayoutCss();
   it('모든 메뉴 href와 id가 들어 있다', () => {
     for (const n of NAV_ITEMS) {
-      expect(css).toContain(`a[href="${n.href}"]`);
+      expect(css).toContain(SEL_LAYOUT.navLink(n.href));
       expect(css).toContain(`~="${n.id}"`);
     }
   });

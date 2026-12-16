@@ -31,6 +31,29 @@ export const SEL_MEDIA_VIEWER = {
   toolbar: '[data-slot="xds-modal-surface"] div.absolute.end-0.top-0',
 } as const;
 
+/**
+ * href가 path와 같거나, 그 뒤에 `?`(쿼리) 또는 `/`(하위 경로)가 이어지는 링크 조건.
+ * 접두 일치(^=path)는 /explore가 /explorer까지 잡으므로 쓰지 않는다. `a` 바로 뒤에 붙여 쓴다.
+ */
+export const hrefIs = (path: string): string => `:is([href="${path}"],[href^="${path}?"],[href^="${path}/"])`;
+
+/**
+ * 왼쪽 메뉴 등에서 쓰는 X 자체 경로. X가 정한 값이라 바뀔 수 있다.
+ * hrefIs가 쿼리·하위 경로가 붙는 정도는 견디지만, X가 경로 이름을 바꾸면 UI가 바뀔 때 여기서 다시 확인해야 한다.
+ */
+export const X_PATH = {
+  explore: '/explore',
+  notifications: '/notifications',
+  connect: '/i/connect_people',
+  chat: '/i/chat',
+  calls: '/i/calls',
+  grok: '/i/grok',
+  history: '/i/history',
+  studio: '/i/jf/creators/studio',
+  articles: '/compose/articles',
+  premium: '/i/premium_sign_up',
+} as const;
+
 /** layout 기능이 쓰는 레이아웃 셀렉터(2026-12 새 프론트엔드, Tailwind 기반) */
 export const SEL_LAYOUT = {
   /** 앱 프레임. CSS 변수 --x-main-column-width, --x-timeline-max-width 로 폭이 정해진다 */
@@ -43,15 +66,15 @@ export const SEL_LAYOUT = {
   /** 사이드바 블록(화면마다 순서·유무가 다르다). 검색창: form[role=search]을 감싼 div 묶음 */
   asideSearch: '[data-app-frame] aside div:has(> div > form[role="search"])',
   /** Premium 구독 카드 */
-  asidePremium: '[data-app-frame] aside section:has(a[href="/i/premium_sign_up"])',
+  asidePremium: `[data-app-frame] aside section:has(a${hrefIs(X_PATH.premium)})`,
   /** 트렌드: 바깥 section의 직계 자식 '더 보기' 링크로 고른다(안쪽 section[aria-labelledby]와 구분) */
-  asideTrends: '[data-app-frame] aside section:has(> a[href="/explore"])',
+  asideTrends: `[data-app-frame] aside section:has(> a${hrefIs(X_PATH.explore)})`,
   /** 팔로우 추천 / 나를 위한 추천 */
   asideWhoToFollow: '[data-app-frame] aside section:has([data-who-to-follow])',
   /** 연관된 사람(트윗 상세): 사용자 카드가 section > div 바로 아래에 있다. 트렌드·팔로우 추천은 카드가 더 깊어 걸리지 않는다 */
   asideRelated: '[data-app-frame] aside section:has(> div > [role="link"][data-href])',
   /** 왼쪽 메뉴 영역. 항목은 aria-label이 언어마다 달라 href로 고른다 */
-  navLink: (href: string) => `[data-app-frame-nav] nav a[href="${href}"]`,
+  navLink: (href: string) => `[data-app-frame-nav] nav a${hrefIs(href)}`,
   /**
    * 게시물 액션 바 항목. action: reply / retweet / like / share(북마크는 actionBookmark).
    * data-engagement-action="media"(본문 이미지 링크)는 [role="group"] 밖이라 걸리지 않는다
@@ -59,9 +82,8 @@ export const SEL_LAYOUT = {
   actionItem: (action: string) => `article [role="group"] [data-engagement-action="${action}"]`,
   /** 북마크: 타임라인에서는 display:contents인 span이라 크기가 없어, 바로 감싼 div를 고른다(상세 화면의 div도 같은 식으로 걸린다) */
   actionBookmark: 'article [role="group"] div:has(> [data-engagement-action="bookmark"])',
-  /** 액션 바의 Grok 설명 버튼: 고정 속성이 없어, 바로 뒤 형제 div 안에 북마크가 있는 버튼으로 고른다(없는 게시물도 있다) */
-  actionGrok:
-    'article [role="group"] > div > button:not([data-engagement-action]):has(+ div [data-engagement-action="bookmark"])',
+  /** 액션 바의 Grok 설명 버튼: Grok 아이콘 svg에 붙은 data-icon 표식으로 고른다(없는 게시물도 있다) */
+  actionGrok: 'article [role="group"] button:has(svg[data-icon="icon-logo-grok"])',
 } as const;
 
 /** feed-filter 기능이 쓰는 타임라인 셀렉터 */
