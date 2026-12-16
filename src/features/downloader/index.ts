@@ -23,7 +23,7 @@ interface Target {
 }
 
 /**
- * 버튼 하나의 상태. busy는 진행 중(loading)·실패(error) 표시로, refresh가 덮지 않는다.
+ * 버튼 하나의 상태. busy는 진행 중(loading)·실패(error)·사진 복사 완료(done) 표시로, refresh가 덮지 않는다.
  * 액션 바 버튼은 article 하나가 범위, 미디어 보기 모달 버튼은 모달(본문 article이 있으면 그것)이 범위다.
  */
 interface Entry {
@@ -39,7 +39,7 @@ interface Entry {
   /** true면 region이 잠시 끊겨도 목록에서 지우지 않는다(모달이 재렌더되는 경우) */
   persistent: boolean;
   btn: DownloadButton;
-  busy: 'loading' | 'error' | null;
+  busy: 'loading' | 'error' | 'done' | null;
   observer: MutationObserver | null;
   observed: HTMLElement | null;
 }
@@ -51,8 +51,25 @@ export default defineFeature({
   defaultEnabled: true,
   setup(ctx) {
     const { storage, log } = ctx;
-    // 이번 페이지에서 실제로 받은 대상 트윗 ID(본 트윗 또는 인용 트윗)만 기억한다(저장하지 않음). 새로고침하면 비워진다.
+    // 방금 받은 대상 트윗 ID(본 트윗 또는 인용 트윗). 완료 표시는 DONE_MS 동안만 보이고 원래대로 돌아간다.
+    const DONE_MS = 3000;
     const done = new Set<string>();
+    const doneTimers = new Map<string, number>();
+
+    function markDone(targetId: string, ownerId: string): void {
+      done.add(targetId);
+      const prev = doneTimers.get(targetId);
+      if (prev !== undefined) clearTimeout(prev);
+      doneTimers.set(
+        targetId,
+        window.setTimeout(() => {
+          doneTimers.delete(targetId);
+          done.delete(targetId);
+          refreshTweet(targetId);
+          refreshTweet(ownerId);
+        }, DONE_MS),
+      );
+    }
     // 본 트윗 ID → 버튼들, 인용 트윗 ID → 그 인용을 가진 본 트윗 ID들
     const entries = new Map<string, Set<Entry>>();
     const quoteIndex = new Map<string, Set<string>>();
@@ -188,7 +205,7 @@ export default defineFeature({
           gifConvert: getGifConvert(storage),
           onProgress: (d, total) => setBusy(ownerId, 'loading', { done: d, total }),
         });
-        done.add(target.id);
+        markDone(target.id, ownerId);
         setBusy(ownerId, null);
         refreshTweet(target.id);
         refreshTweet(ownerId);
@@ -242,11 +259,32 @@ export default defineFeature({
       );
     }
 
-    function copyPhoto(url: string): void {
+    const copyTimers = new Map<string, number>();
+
+    /** 복사 완료 표시만 걷어낸다(그 사이 시작한 다운로드 표시는 건드리지 않는다). */
+    function clearCopyDone(tweetId: string): void {
+      copyTimers.delete(tweetId);
+      entries.get(tweetId)?.forEach((e) => {
+        if (e.busy === 'done') e.busy = null;
+      });
+      refreshTweet(tweetId);
+    }
+
+    function copyPhoto(url: string, tweetId: string): void {
+      const prev = copyTimers.get(tweetId);
+      if (prev !== undefined) clearTimeout(prev);
+      copyTimers.delete(tweetId);
+      setBusy(tweetId, 'loading');
       copyImageToClipboard(url).then(
-        () => toast('클립보드에 복사했어요.', { type: 'success' }),
+        () => {
+          setBusy(tweetId, 'done');
+          copyTimers.set(tweetId, window.setTimeout(() => clearCopyDone(tweetId), DONE_MS));
+          toast('클립보드에 복사했어요.', { type: 'success' });
+        },
         (err) => {
           log.error('copy image failed', url, err);
+          setBusy(tweetId, null);
+          refreshTweet(tweetId);
           toast('클립보드에 복사하지 못했어요.', { type: 'error' });
         },
       );
@@ -260,13 +298,13 @@ export default defineFeature({
         const index = getMediaViewerTweet()?.index;
         const cached = index ? mediaStore.get(e.tweetId)?.media[index - 1] : undefined;
         if (index && cached) {
-          if (cached.type === 'photo') copyPhoto(cached.url);
+          if (cached.type === 'photo') copyPhoto(cached.url, e.tweetId);
           else toast('사진만 복사할 수 있어요.', { type: 'info' });
           return;
         }
         const vis = article ? visiblePhotos(article, 'own') : [];
         const pick = vis.find((p) => p.index === index) ?? vis[0];
-        if (pick) copyPhoto(pick.url);
+        if (pick) copyPhoto(pick.url, e.tweetId);
         else none();
         return;
       }
@@ -283,12 +321,12 @@ export default defineFeature({
       if (q) add(visiblePhotos(article, 'quote'), q.id, '인용 사진');
       if (cands.length === 0) return none();
       if (cands.length === 1) {
-        copyPhoto(cands[0].url);
+        copyPhoto(cands[0].url, e.tweetId);
         return;
       }
       openTargetMenu(
         e.btn.el,
-        cands.map((c) => ({ label: c.label, thumb: c.thumb, onSelect: () => copyPhoto(c.url) })),
+        cands.map((c) => ({ label: c.label, thumb: c.thumb, onSelect: () => copyPhoto(c.url, e.tweetId) })),
       );
     }
 
@@ -368,6 +406,10 @@ export default defineFeature({
 
     return () => {
       window.removeEventListener('beforeunload', onBeforeUnload);
+      for (const id of doneTimers.values()) clearTimeout(id);
+      doneTimers.clear();
+      for (const id of copyTimers.values()) clearTimeout(id);
+      copyTimers.clear();
       offGraphql();
       offTweet();
       stopViewer();
