@@ -10,6 +10,12 @@ vi.mock('../src/core/registry', () => ({
   setFeatureEnabled: (id: string, v: boolean) => void enabled.set(id, v),
 }));
 vi.mock('../src/lib/toast', () => ({ toast: vi.fn() }));
+vi.mock('../src/ui/report-mode', () => ({
+  isReportMode: () => false,
+  setReportMode: vi.fn(),
+  startPicker: vi.fn(),
+  buildReport: () => '',
+}));
 vi.mock('../src/lib/script-info', () => ({
   getScriptInfo: () => ({ name: 'Y', version: '0.0.1', handler: 'Tampermonkey', handlerVersion: '5.0' }),
 }));

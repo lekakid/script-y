@@ -14,6 +14,14 @@ button{font:inherit;color:inherit}
 .y-launcher:hover,.y-launcher:focus-visible{opacity:1}
 .y-launcher svg{width:20px;height:20px}
 @media (max-width:499px){.y-launcher{bottom:calc(72px + env(safe-area-inset-bottom,0px));left:12px}}
+.y-report-btn{position:fixed;left:20px;bottom:64px;z-index:2147483645;width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--fg);opacity:.75;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);transition:opacity .15s}
+.y-report-btn:hover,.y-report-btn:focus-visible,.y-report-btn.y-on{opacity:1}
+.y-report-btn.y-on{border-color:var(--accent);color:var(--accent)}
+.y-report-btn svg{width:16px;height:16px}
+@media (max-width:499px){.y-report-btn{bottom:calc(120px + env(safe-area-inset-bottom,0px));left:16px}}
+.y-pick-box{position:fixed;display:none;z-index:2147483646;border:2px solid var(--accent);border-radius:2px;background:rgba(29,155,240,.1);pointer-events:none}
+.y-pick-tip{position:fixed;display:none;z-index:2147483646;max-width:min(560px,calc(100vw - 16px));padding:3px 8px;border-radius:4px;background:var(--accent);color:#fff;font:600 11px/1.4 ui-monospace,Consolas,monospace;pointer-events:none;word-break:break-all}
+.y-pick-bar{position:fixed;left:50%;bottom:16px;z-index:2147483646;transform:translateX(-50%);max-width:calc(100vw - 24px);padding:8px 16px;border-radius:9999px;background:var(--bg);color:var(--fg);border:1px solid var(--line);box-shadow:0 4px 20px rgba(0,0,0,.35);font-size:13px;pointer-events:none}
 .y-overlay{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)}
 .y-panel{display:flex;width:min(720px,calc(100vw - 32px));height:min(600px,85vh);overflow:hidden;border-radius:16px;background:var(--bg);color:var(--fg);border:1px solid var(--line);box-shadow:0 8px 32px rgba(0,0,0,.35)}
 .y-nav{width:200px;flex:none;display:flex;flex-direction:column;gap:2px;padding:16px 10px;border-right:1px solid var(--line);overflow:hidden}

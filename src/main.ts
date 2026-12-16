@@ -9,6 +9,8 @@ import { openSettingsPanel } from './ui/settings-panel';
 import { createMenu } from './lib/menu';
 import { mountLauncher } from './ui/launcher';
 import { bus } from './core/events';
+import { isReportMode, mountReportMode, startPicker } from './ui/report-mode';
+import { toast } from './lib/toast';
 
 // 핫 교체 시 바뀔 수 있는 현재 참조(운영에서는 처음 값 그대로)
 let currentFeatures = features;
@@ -24,7 +26,12 @@ startRouter();
 startFeatures(features);
 drainEarlyBuffer(); // dev(HMR) 전용: 모듈 로드 전에 선행 스크립트가 모아 둔 응답을 재생
 
-createMenu('Y').register('설정 열기', () => open());
+const menu = createMenu('Y');
+menu.register('설정 열기', () => open());
+menu.register('선택자 복사(리포트 모드)', () => {
+  if (isReportMode()) startPicker();
+  else toast('스크립트 정보 탭에서 리포트 모드를 켜세요');
+});
 // 기능이 설정 패널을 다시 열어 달라고 할 때(예: layout 화면 편집 완료)
 bus.on('ui:open-settings', ({ featureId }) => open(featureId));
 
@@ -32,6 +39,7 @@ bus.on('ui:open-settings', ({ featureId }) => open(featureId));
 function onDomReady(): void {
   startTweetObserver();
   mountLauncher(features, () => open());
+  mountReportMode(() => currentFeatures);
 }
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', onDomReady, { once: true });

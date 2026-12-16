@@ -15,6 +15,8 @@ import {
 } from '../core/settings';
 import { getScriptInfo } from '../lib/script-info';
 import { toast } from '../lib/toast';
+import { checkSelectors, detectFrontend, type Frontend } from '../x/diagnostics';
+import { buildReport, isReportMode, setReportMode, startPicker } from './report-mode';
 import { getRoot, refreshTheme } from './root';
 
 type TextItem = Extract<SettingsItem, { kind: 'text' }>;
@@ -393,6 +395,7 @@ const PINNED_FEATURE_ID = 'layout';
 /** Feature가 아닌 '스크립트 정보' 탭의 내부 id(기능 id와 겹치지 않게 한다). openSettingsPanel의 featureId는 'about'. */
 const ABOUT_TAB = '__about';
 const UNKNOWN = '알 수 없음';
+const FRONTEND_LABEL: Record<Frontend, string> = { new: '새 UI', legacy: '예전 UI', mixed: '섞임', unknown: UNKNOWN };
 
 export function openSettingsPanel(allFeatures: Feature[], featureId?: string): void {
   const root = getRoot();
@@ -542,6 +545,60 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
     );
     row('기능', `켜짐 ${enabled} / 전체 ${features.length}`);
     body.append(box);
+    renderReport();
+  };
+
+  /** 정보 탭의 리포트 모드 영역: 켜면 프론트엔드·선택자 점검·선택자 복사 시작이 아래에 붙는다 */
+  const renderReport = () => {
+    const on = isReportMode();
+    const box = el('div', 'y-grp');
+    const toggleRow = el('div', 'y-row');
+    const t = el('div', 'y-t');
+    t.append(el('div', undefined, '리포트 모드'), el('small', 'y-sub', '제보용 선택자 복사 버튼을 화면에 띄웁니다'));
+    toggleRow.append(
+      t,
+      switchBtn('리포트 모드', on, false, (v) => {
+        setReportMode(v);
+        renderBody(true);
+      }),
+    );
+    box.append(toggleRow);
+    body.append(box);
+    if (!on) return;
+
+    const detail = el('div', 'y-grp');
+    const fe = detectFrontend();
+    const feRow = el('div', 'y-row');
+    feRow.append(el('div', 'y-t', '프론트엔드'), el('span', 'y-val', FRONTEND_LABEL[fe.kind]));
+    detail.append(feRow);
+
+    const checks = checkSelectors();
+    const zero = checks.filter((c) => c.count === 0);
+    const chk = el('div', 'y-row');
+    const ct = el('div', 'y-t');
+    ct.append(el('div', undefined, '선택자 점검'), el('small', 'y-sub', `0개 일치 ${zero.length} / 전체 ${checks.length}`));
+    if (zero.length) ct.append(el('small', 'y-sub', zero.map((c) => `${c.group}.${c.name}`).join(', ')));
+    const copy = el('button', 'y-btn', '점검 결과 복사');
+    copy.type = 'button';
+    copy.addEventListener('click', () => {
+      navigator.clipboard.writeText(buildReport()).then(
+        () => toast('점검 결과를 복사했습니다', { type: 'success' }),
+        () => toast('복사하지 못했습니다. 클립보드 권한을 확인하세요', { type: 'error' }),
+      );
+    });
+    chk.append(ct, copy);
+    detail.append(chk);
+
+    const pickRow = el('div', 'y-row');
+    const pick = el('button', 'y-btn', '선택자 복사 시작');
+    pick.type = 'button';
+    pick.addEventListener('click', () => {
+      closeSettingsPanel();
+      startPicker();
+    });
+    pickRow.append(el('div', 'y-t', '화면에서 요소를 골라 선택자와 환경 정보를 복사합니다'), pick);
+    detail.append(pickRow);
+    body.append(detail);
   };
 
   const renderBody = (force: boolean) => {

@@ -14,9 +14,9 @@ src/
 │  ├─ feed-filter/    # 광고·팔로우 추천·인증 계정 게시물 거르기(css.ts, users.ts, verified.ts)
 │  └─ convenience/    # 편의 기능: 공유 버튼 우클릭 링크 복사, 프로필 미디어 탭 사진 먼저 보기(share-copy.ts, media-photo.ts, media-route.ts)
 ├─ core/              # 기능 시스템: feature, registry, events, settings
-├─ x/                 # X 사이트 지식: 후킹, 옵저버, 라우터, 셀렉터, 트윗 DOM
-├─ lib/               # 사이트 무관 유틸: storage, menu, style, toast, log, script-info
-└─ ui/                # 공용 UI: action-bar-slot, launcher, settings-panel
+├─ x/                 # X 사이트 지식: 후킹, 옵저버, 라우터, 셀렉터, 트윗 DOM, 제보용 진단(diagnostics)
+├─ lib/               # 사이트 무관 유틸: storage, menu, style, toast, log, script-info, selector-path
+└─ ui/                # 공용 UI: action-bar-slot, launcher, settings-panel, report-mode
 ```
 
 허용 방향: `features → x, ui, lib, core` / `ui → x, lib, core` / `x → lib, core` / `core → lib` / `lib → (없음)`.
@@ -115,7 +115,7 @@ export function createStorage(namespace: string): ScopedStorage;
 export interface Logger { debug(...a: unknown[]): void; info(...a: unknown[]): void; warn(...a: unknown[]): void; error(...a: unknown[]): void; }
 export function createLogger(scope: string): Logger;
 
-// menu.ts — GM_registerMenuCommand, 라벨 앞에 `[<scope>] `. main에서 `[Y] 설정 열기` 한 개만 등록(런처가 보이지 않을 때의 비상 진입로)
+// menu.ts — GM_registerMenuCommand, 라벨 앞에 `[<scope>] `. main에서 `[Y] 설정 열기`(런처가 보이지 않을 때의 비상 진입로)와 `[Y] 선택자 복사(리포트 모드)` 두 개를 등록
 export interface MenuApi { register(label: string, fn: () => void): void; }
 export function createMenu(scope: string): MenuApi;
 
@@ -128,6 +128,13 @@ export function getScriptInfo(): ScriptInfo;
 
 // toast.ts — 화면 하단 토스트, 자체 스타일 포함
 export function toast(message: string, opts?: { type?: 'info' | 'success' | 'error'; duration?: number }): void;
+
+// selector-path.ts — 요소를 선택자 모양 문자열로 설명(사이트 무관, 텍스트 내용은 절대 넣지 않음)
+export interface DescribeOptions { maskValue?: (attr: string, value: string) => string | null; maxClasses?: number /* 기본 4 */; }
+export function describeElement(el: Element, opts?: DescribeOptions): string;   // tag#id.cls[role][data-testid][data-slot][aria-modal][type]… 그 밖의 data-*·aria-*는 이름만, id·값 속성도 maskValue를 거침(바뀐 id는 [id="…"] 형태), href·data-href·src는 maskValue를 거쳐(없으면 이름만), 같은 태그 형제가 2개 이상이면 :nth-of-type
+export function ancestorPath(el: Element, opts?: DescribeOptions): string[];     // html부터 el까지의 마디. shadow 경계는 host로 건너가고 shadow 안쪽 첫 마디 앞에 '::shadow '
+export function childSummary(el: Element, opts?: DescribeOptions & { depth?: number; maxPerLevel?: number }): string[]; // 단계마다 형제 최대 maxPerLevel(기본 8, 넘으면 '… +N'), 2칸 들여쓰기, 숨은 요소는 ' (hidden)'
+export function layerStack(x: number, y: number, opts?: DescribeOptions & { skip?: (el: Element) => boolean; limit?: number }): string[]; // elementsFromPoint 위→아래, 없으면 빈 배열
 ```
 
 ### `src/x/*`
@@ -168,6 +175,14 @@ export function getActionBar(article: HTMLElement): HTMLElement | null; // [role
 export function getMediaViewerTweet(pathname?: string): { id: string; screenName: string; index: number } | null; // /<user>/status/<id>/(photo|video)/<n> 이면 id·screen_name·index(=n, 1부터)(기본 location.pathname)
 export function getMediaViewerTweetId(): string | null; // 현재 URL 기준 getMediaViewerTweet(...).id
 export function isInMediaViewer(el: Element): boolean; // 미디어 보기 모달 안인지
+
+// diagnostics.ts — 제보용 진단(X 사이트 지식)
+export interface SelectorCheck { group: string; name: string; selector: string; count: number; error?: string }
+export function checkSelectors(root?: ParentNode): SelectorCheck[]; // SEL·SEL_MEDIA_VIEWER·SEL_LAYOUT·SEL_FEED의 문자열 선택자를 센다. 함수형은 navLink(<X_PATH 키>)·actionItem(reply|retweet|like|share)로 펼침. 잘못된 선택자는 count 0 + error
+export type Frontend = 'new' | 'legacy' | 'mixed' | 'unknown';
+export function detectFrontend(root?: ParentNode): { kind: Frontend; signals: string[] }; // new 신호 [data-app-frame]·[data-slot], legacy 신호 #react-root primaryColumn·#layers·swipe-to-dismiss·article[data-testid="tweet"]. 둘 다면 mixed
+export function maskXPath(pathname: string): string;               // /<user>/status/<id>/photo/1 → /{user}/status/{id}/photo/1. X 고정 경로는 그대로, 쿼리·해시 버림
+export function maskXValue(attr: string, value: string): string | null; // describeElement용: href·data-href·src는 경로만 마스킹(외부 도메인은 origin만), 그 외(id·data-testid 등)는 6자리 이상 숫자를 {id}로, data-testid의 UserAvatar-Container-<이름>은 {user}로
 ```
 
 ### `src/ui/*`
@@ -184,6 +199,16 @@ export function unmountLauncher(): void;     // 버튼 제거, 재마운트 가�
 //   본문에 그 기능의 섹션(getSettingsSections). range 항목은 블록 배치(윗줄 라벨 + 오른쪽 현재 값, 아래 `<input type=range>`가 values 인덱스를 오감, aria-valuetext=표시 문자열; `input`은 표시만, `change`에서 writeRange 저장). 아래 막대에 "새로고침 후 반영" 안내 + 새로고침 버튼. 꺼진 기능 탭은 빈 상태 안내
 export function openSettingsPanel(features: Feature[], featureId?: string): void; // featureId: 처음 열 탭(없으면 첫 기능, 'about'이면 스크립트 정보)
 export function closeSettingsPanel(): void;  // 열린 패널 닫기
+//   '스크립트 정보' 탭 아래에 '리포트 모드' 그룹(토글, setReportMode 호출 후 renderBody(true)). 켜져 있으면 프론트엔드(detectFrontend)·선택자 점검(0개 일치 수와 이름, '점검 결과 복사' = buildReport() 복사)·'선택자 복사 시작'(패널을 닫고 startPicker)을 추가로 보여 준다
+
+// report-mode.ts — 제보용 선택자 복사. 전역 저장소 createStorage('app')의 'reportMode'(기본 false). 켜면 getRoot() 안 런처 위에 `.y-report-btn`이 뜬다
+export function isReportMode(): boolean;
+export function setReportMode(on: boolean): void;                  // 저장 + 버튼 붙이기/떼기 즉시 반영(끄면 고르기도 종료)
+export function mountReportMode(getFeatures: () => Feature[]): void; // main이 DOM 준비 후 1회 호출
+export function startPicker(): void;                               // 고르기 모드. 이미 고르는 중이면 취소
+export function buildReport(picked?: { el: Element; x: number; y: number }): string; // 환경·프론트엔드·경로·기능·바꾼 설정·선택자 점검 머리 + (picked가 있으면) 조상 경로·겹친 레이어·자식 요약
+//   고르기: 문서 캡처 단계에서 click·pointerdown·pointerup·mousedown·mouseup·auxclick·contextmenu를 막고(#y-root 안 이벤트는 통과), pointermove·scroll로 `.y-pick-box` 테두리·`.y-pick-tip`을 rAF로 갱신. 클릭하면 navigator.clipboard.writeText 후 종료, Esc 취소.
+//   본문 텍스트·aria-label 값·사용자 이름·트윗 id는 싣지 않는다(text 설정은 `(변경됨, N자)`). report-mode는 HMR 경계가 아니라 바뀌면 전체 새로고침
 
 // root.ts — Shadow DOM 호스트. unmountRoot()로 호스트·테마 감시 제거
 // launcher/settings-panel/root는 import.meta.hot.dispose에서 스스로 정리한다
@@ -193,7 +218,7 @@ export function closeSettingsPanel(): void;  // 열린 패널 닫기
 1. document-start에 즉시: `installInterceptor()` → `installSsrCollector()` → `startRouter()` → `startFeatures(features)`
    (첫 GraphQL 응답이 DOM 준비 전에 올 수 있으므로 기능의 이벤트 구독을 먼저 걸어 둔다. 따라서 기능 `setup`은 DOM에 바로 접근하지 말고 이벤트 안에서 접근할 것)
 2. DOM 준비 후 `startTweetObserver()`
-3. DOM 준비 후 `mountLauncher(features, open)`, 메뉴 `[Y] 설정 열기` → `openSettingsPanel(features)`. `ui:open-settings` 이벤트 → `openSettingsPanel(features, featureId)`
+3. DOM 준비 후 `mountLauncher(features, open)`, `mountReportMode(() => currentFeatures)`. 메뉴 `[Y] 설정 열기` → `openSettingsPanel(features)`, `[Y] 선택자 복사(리포트 모드)` → 리포트 모드가 켜져 있으면 `startPicker()`, 아니면 안내 토스트. `ui:open-settings` 이벤트 → `openSettingsPanel(features, featureId)`
 
 `startFeatures` 직후 `drainEarlyBuffer()`(dev 전용 버퍼 재생)가 호출된다.
 
