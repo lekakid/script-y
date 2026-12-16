@@ -1,4 +1,4 @@
-import { SEL_FEED as S } from '../../x/selectors';
+import { SEL_FEED as S } from '@/x/selectors';
 
 /** html에 붙는 속성 이름 */
 export const ATTR = {

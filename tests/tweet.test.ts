@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { getQuotedTweet } from '../src/x/tweet';
+import { getQuotedTweet } from '@/x/tweet';
 
 function article(html: string): HTMLElement {
   const el = document.createElement('article');

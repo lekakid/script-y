@@ -1,5 +1,5 @@
-import { addStyle } from '../lib/style';
-import { getActionBar } from '../x/tweet';
+import { addStyle } from '@/lib/style';
+import { getActionBar } from '@/x/tweet';
 
 const ATTR_ID = 'data-y-slot';
 const ATTR_ORDER = 'data-y-order';

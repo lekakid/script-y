@@ -1,4 +1,4 @@
-import { SEL } from '../../x/selectors';
+import { SEL } from '@/x/selectors';
 import type { MediaItem, TweetMedia } from './types';
 
 const GIF_PREFIX = 'https://video.twimg.com/tweet_video/';

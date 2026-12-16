@@ -1,6 +1,6 @@
-import type { EventBus, AppEvents } from '../../core/events';
-import { SEL_MEDIA_VIEWER } from '../../x/selectors';
-import { getMediaViewerTweet } from '../../x/tweet';
+import type { EventBus, AppEvents } from '@/core/events';
+import { SEL_MEDIA_VIEWER } from '@/x/selectors';
+import { getMediaViewerTweet } from '@/x/tweet';
 import type { DownloadButton } from './button';
 
 /** index.ts가 넘기는 연결부: 버튼·Entry 등록은 index.ts가 맡는다. */

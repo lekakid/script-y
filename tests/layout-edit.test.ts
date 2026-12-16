@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ScopedStorage } from '../src/lib/storage';
+import type { ScopedStorage } from '@/lib/storage';
 
-vi.mock('../src/ui/root', () => ({
+vi.mock('@/ui/root', () => ({
   getRoot: () => {
     let host = document.getElementById('y-root');
     if (!host) {
@@ -19,12 +19,12 @@ vi.mock('../src/ui/root', () => ({
 
 // happy-dom은 `:has(> div > form)`처럼 자식 결합자가 겹친 :has()를 잘못 매칭(항상 참)하므로
 // 검색창 셀렉터만 속성 기반으로 바꿔 쓴다. 나머지 사이드바 셀렉터는 실제 값을 쓴다.
-vi.mock('../src/x/selectors', async (importOriginal) => {
-  const orig = await importOriginal<typeof import('../src/x/selectors')>();
+vi.mock('@/x/selectors', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('@/x/selectors')>();
   return { ...orig, SEL_LAYOUT: { ...orig.SEL_LAYOUT, asideSearch: '[data-app-frame] aside [data-test-search]' } };
 });
 
-import { startEditMode } from '../src/features/layout/edit-mode';
+import { startEditMode } from '@/features/layout/edit-mode';
 
 function mkStorage(init: Record<string, unknown> = {}): ScopedStorage & { data: Record<string, unknown> } {
   const data = { ...init };
@@ -78,15 +78,19 @@ describe('startEditMode', () => {
     stop();
   });
 
-  it('대상이 아닌 링크 클릭은 막기만 하고, 프레임 밖은 건드리지 않는다', () => {
+  it('대상이 아닌 링크와 앱 프레임 밖(포털 메뉴 등) 클릭은 막기만 하고 값을 바꾸지 않는다', () => {
     const storage = mkStorage();
     const apply = vi.fn();
     const stop = startEditMode({ storage, apply, onDone: vi.fn() });
     apply.mockClear();
-    expect(click(tweetLink).defaultPrevented).toBe(true);
-    expect(apply).not.toHaveBeenCalled();
-    expect(click(outside).defaultPrevented).toBe(false);
-    stop();
+    try {
+      expect(click(tweetLink).defaultPrevented).toBe(true);
+      expect(click(outside).defaultPrevented).toBe(true);
+      expect(apply).not.toHaveBeenCalled();
+      expect(storage.data).toEqual({});
+    } finally {
+      stop();
+    }
   });
 
   it('시작하면 editing 속성이 붙고 정리하면 사라지며 두 번 불러도 안전', () => {

@@ -1,4 +1,4 @@
-import { addStyle } from '../../lib/style';
+import { addStyle } from '@/lib/style';
 
 export type ButtonState = 'idle' | 'loading' | 'done' | 'error' | 'disabled';
 

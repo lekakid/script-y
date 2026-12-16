@@ -12,16 +12,18 @@ src/
 │  ├─ downloader/
 │  ├─ layout/         # 화면 폭·메뉴·사이드바·액션 바 숨김(css.ts, options.ts, edit-mode.ts)
 │  ├─ feed-filter/    # 광고·팔로우 추천·인증 계정 게시물 거르기(css.ts, users.ts, verified.ts)
-│  └─ share-copy/     # 공유 버튼 우클릭으로 게시물 링크 복사
+│  └─ convenience/    # 편의 기능: 공유 버튼 우클릭 링크 복사, 프로필 미디어 탭 사진 먼저 보기(share-copy.ts, media-photo.ts, media-route.ts)
 ├─ core/              # 기능 시스템: feature, registry, events, settings
-├─ x/                 # X 사이트 지식: 후킹, 옵저버, 라우터, 셀렉터, 트윗 DOM
-├─ lib/               # 사이트 무관 유틸: storage, menu, style, toast, log, script-info
-└─ ui/                # 공용 UI: action-bar-slot, launcher, settings-panel
+├─ x/                 # X 사이트 지식: 후킹, 옵저버, 라우터, 셀렉터, 트윗 DOM, 제보용 진단(diagnostics)
+├─ lib/               # 사이트 무관 유틸: storage, menu, style, toast, log, script-info, selector-path
+└─ ui/                # 공용 UI: action-bar-slot, launcher, settings-panel, report-mode
 ```
 
 허용 방향: `features → x, ui, lib, core` / `ui → x, lib, core` / `x → lib, core` / `core → lib` / `lib → (없음)`.
 
 GM API는 항상 `import { GM_xxx, unsafeWindow } from '$'`로 가져온다(`@grant` 자동 생성).
+
+src 내부 모듈은 다른 폴더를 가리킬 때 `@/` 별칭으로 import한다(`@` = `src/`). 같은 폴더 안(`./`)은 상대경로를 쓴다.
 
 ## 공용 계약 (시그니처 고정 — 바꾸지 말 것)
 
@@ -43,8 +45,8 @@ export const bus: EventBus<AppEvents>;
 
 ### `src/core/feature.ts`
 ```ts
-import type { ScopedStorage } from '../lib/storage';
-import type { Logger } from '../lib/log';
+import type { ScopedStorage } from '@/lib/storage';
+import type { Logger } from '@/lib/log';
 import type { SettingsApi } from './settings';
 import type { EventBus, AppEvents } from './events';
 
@@ -71,12 +73,13 @@ export function defineFeature(feature: Feature): Feature;
 // 기능별 설정 섹션 레지스트리. 기능은 setup에서 ctx.settings로 항목을 등록하고, 설정 패널이 읽어 그린다. 기능이 정리되면 섹션도 사라진다.
 export interface TextSettingOptions { key: string; label: string; default: string; hint?: string; preview?: (value: string) => string; onChange?: (value: string) => void; }
 export interface ActionSettingOptions { label: string; confirm?: string; description?: string; prominent?: boolean; closePanel?: boolean; group?: string; badge?: () => string; tone?: 'default' | 'danger'; run: () => void | Promise<void>; }
-export interface ToggleSettingOptions { key: string; label: string; default: boolean; hint?: string; group?: string; layout?: 'grid'; onChange?: (value: boolean) => void; }
+export interface ToggleSettingOptions { key: string; label: string; default: boolean; hint?: string; group?: string; layout?: 'grid'; collapsesGroup?: boolean; onChange?: (value: boolean) => void; }
 export interface SelectSettingOptions { key: string; label: string; default: string; options: { value: string; label: string }[]; hint?: string; group?: string; display?: 'list' | 'segmented'; onChange?: (value: string) => void; }
 export interface RangeSettingOptions { key: string; label: string; default: number; values: number[]; format?: (value: number) => string; hint?: string; group?: string; onChange?: (value: number) => void; }
 export interface SettingsApi { text(opts: TextSettingOptions): void; action(opts: ActionSettingOptions): void; toggle(opts: ToggleSettingOptions): void; select(opts: SelectSettingOptions): void; range(opts: RangeSettingOptions): void; }
 // group: 같은 섹션 안에서 항목을 묶는 소제목. 패널은 직전 항목과 group이 다르고 group이 있으면 그 앞에 소제목을 그린다.
 // toggle layout:'grid' — 같은 group 안에서 이어진 grid 토글끼리 2열로 배치(짧은 라벨용). select display:'segmented' — 이어 붙인 버튼 막대.
+// toggle collapsesGroup — 켜져 있는 동안 같은 group에서 뒤따르는 항목(grid 포함)을 접는다(`div.y-fold.y-folded` + `inert`, 저장값은 그대로). 토글을 누르면 즉시 접고 펼친다. group이 바뀌거나 prominent action이 나오면 접기 범위도 끝난다.
 // action prominent — 강조 카드(설명 + 버튼), closePanel — run 전에 패널을 닫음.
 // range — values 목록(슬라이더 눈금 순서)에서 값 하나를 고르는 슬라이더. 저장은 값 자체(숫자). format이 없으면 String(value)로 표시.
 // toggle/select/range는 바꾸는 즉시 저장하고 onChange를 부른다(저장 버튼 없음, 기능 켜기/끄기와 달리 새로고침 불필요).
@@ -114,7 +117,7 @@ export function createStorage(namespace: string): ScopedStorage;
 export interface Logger { debug(...a: unknown[]): void; info(...a: unknown[]): void; warn(...a: unknown[]): void; error(...a: unknown[]): void; }
 export function createLogger(scope: string): Logger;
 
-// menu.ts — GM_registerMenuCommand, 라벨 앞에 `[<scope>] `. main에서 `[Y] 설정 열기` 한 개만 등록(런처가 보이지 않을 때의 비상 진입로)
+// menu.ts — GM_registerMenuCommand, 라벨 앞에 `[<scope>] `. main에서 `[Y] 설정 열기`(런처가 보이지 않을 때의 비상 진입로)와 `[Y] 선택자 복사(리포트 모드)` 두 개를 등록
 export interface MenuApi { register(label: string, fn: () => void): void; }
 export function createMenu(scope: string): MenuApi;
 
@@ -127,6 +130,13 @@ export function getScriptInfo(): ScriptInfo;
 
 // toast.ts — 화면 하단 토스트, 자체 스타일 포함
 export function toast(message: string, opts?: { type?: 'info' | 'success' | 'error'; duration?: number }): void;
+
+// selector-path.ts — 요소를 선택자 모양 문자열로 설명(사이트 무관, 텍스트 내용은 절대 넣지 않음)
+export interface DescribeOptions { maskValue?: (attr: string, value: string) => string | null; maxClasses?: number /* 기본 4 */; }
+export function describeElement(el: Element, opts?: DescribeOptions): string;   // tag#id.cls[role][data-testid][data-slot][aria-modal][type]… 그 밖의 data-*·aria-*는 이름만, id·값 속성도 maskValue를 거침(바뀐 id는 [id="…"] 형태), href·data-href·src는 maskValue를 거쳐(없으면 이름만), 같은 태그 형제가 2개 이상이면 :nth-of-type
+export function ancestorPath(el: Element, opts?: DescribeOptions): string[];     // html부터 el까지의 마디. shadow 경계는 host로 건너가고 shadow 안쪽 첫 마디 앞에 '::shadow '
+export function childSummary(el: Element, opts?: DescribeOptions & { depth?: number; maxPerLevel?: number }): string[]; // 단계마다 형제 최대 maxPerLevel(기본 8, 넘으면 '… +N'), 2칸 들여쓰기, 숨은 요소는 ' (hidden)'
+export function layerStack(x: number, y: number, opts?: DescribeOptions & { skip?: (el: Element) => boolean; limit?: number }): string[]; // elementsFromPoint 위→아래, 없으면 빈 배열
 ```
 
 ### `src/x/*`
@@ -154,7 +164,7 @@ export function startRouter(): void;
 //   선행 스크립트가 버리지 않고 late로 넘기면 같은 방식으로 x:graphql을 발행한다. 넘겨받은 뒤 새로 시작한 요청은 본체 가로채기만 맡아 중복되지 않는다
 export function drainEarlyBuffer(): void;
 
-// selectors.ts — 모든 DOM 셀렉터 상수. SEL_LAYOUT은 layout 기능용(앱 프레임·가운데 열·aside·사이드바 블록(검색창·Premium·트렌드·팔로우 추천·연관된 사람)·왼쪽 메뉴 링크(href 기준)·게시물 액션 바 버튼(actionItem(action)·actionBookmark(display:contents span을 감싼 div)·actionGrok)).
+// selectors.ts — 모든 DOM 셀렉터 상수. SEL_LAYOUT은 layout 기능용(앱 프레임·가운데 열·aside·사이드바 블록(검색창·Premium·트렌드·팔로우 추천·연관된 사람)·왼쪽 메뉴 링크(href 기준)·게시물 액션 바 버튼(actionItem(action)·actionBookmark(display:contents span을 감싼 div)·actionGrok(Grok 아이콘 svg의 `data-icon="icon-logo-grok"`을 가진 버튼))). `hrefIs(path)`: href가 path와 같거나 뒤에 `?`·`/`가 이어지는 링크 조건(`a` 바로 뒤에 붙여 씀, 스타일시트·`closest`·`querySelectorAll` 공용). `X_PATH`: 왼쪽 메뉴 등 X 자체 경로 상수(X가 경로를 바꾸면 UI 변경 시 여기서 재확인). navLink·asidePremium·asideTrends가 hrefIs를 쓴다.
 //   SEL_FEED는 feed-filter용: cell(타임라인 셀)·adCell·whoToFollowCell·verifiedBadge(작성자 영역 `[id$="-author"]` 안의 파란 인증 아이콘 `use[href="#icon-verified-premium-color"]`; 금색 business·회색 정부 아이콘은 대상 아님)
 //   SEL.shareButton — 액션 바 공유 버튼(`[role="group"] button[data-engagement-action="share"]`, 왼쪽 클릭은 X 공유 메뉴)
 //   (SSR script는 셀렉터가 아니라 src 없는 script 전체를 보고 hasSsrData로 거른다)
@@ -167,6 +177,14 @@ export function getActionBar(article: HTMLElement): HTMLElement | null; // [role
 export function getMediaViewerTweet(pathname?: string): { id: string; screenName: string; index: number } | null; // /<user>/status/<id>/(photo|video)/<n> 이면 id·screen_name·index(=n, 1부터)(기본 location.pathname)
 export function getMediaViewerTweetId(): string | null; // 현재 URL 기준 getMediaViewerTweet(...).id
 export function isInMediaViewer(el: Element): boolean; // 미디어 보기 모달 안인지
+
+// diagnostics.ts — 제보용 진단(X 사이트 지식)
+export interface SelectorCheck { group: string; name: string; selector: string; count: number; error?: string }
+export function checkSelectors(root?: ParentNode): SelectorCheck[]; // SEL·SEL_MEDIA_VIEWER·SEL_LAYOUT·SEL_FEED의 문자열 선택자를 센다. 함수형은 navLink(<X_PATH 키>)·actionItem(reply|retweet|like|share)로 펼침. 잘못된 선택자는 count 0 + error
+export type Frontend = 'new' | 'legacy' | 'mixed' | 'unknown';
+export function detectFrontend(root?: ParentNode): { kind: Frontend; signals: string[] }; // new 신호 [data-app-frame]·[data-slot], legacy 신호 #react-root primaryColumn·#layers·swipe-to-dismiss·article[data-testid="tweet"]. 둘 다면 mixed
+export function maskXPath(pathname: string): string;               // /<user>/status/<id>/photo/1 → /{user}/status/{id}/photo/1. X 고정 경로는 그대로, 쿼리·해시 버림
+export function maskXValue(attr: string, value: string): string | null; // describeElement용: href·data-href·src는 경로만 마스킹(외부 도메인은 origin만), 그 외(id·data-testid 등)는 6자리 이상 숫자를 {id}로, data-testid의 UserAvatar-Container-<이름>은 {user}로
 ```
 
 ### `src/ui/*`
@@ -183,6 +201,16 @@ export function unmountLauncher(): void;     // 버튼 제거, 재마운트 가�
 //   본문에 그 기능의 섹션(getSettingsSections). range 항목은 블록 배치(윗줄 라벨 + 오른쪽 현재 값, 아래 `<input type=range>`가 values 인덱스를 오감, aria-valuetext=표시 문자열; `input`은 표시만, `change`에서 writeRange 저장). 아래 막대에 "새로고침 후 반영" 안내 + 새로고침 버튼. 꺼진 기능 탭은 빈 상태 안내
 export function openSettingsPanel(features: Feature[], featureId?: string): void; // featureId: 처음 열 탭(없으면 첫 기능, 'about'이면 스크립트 정보)
 export function closeSettingsPanel(): void;  // 열린 패널 닫기
+//   '스크립트 정보' 탭 아래에 '리포트 모드' 그룹(토글, setReportMode 호출 후 renderBody(true)). 켜져 있으면 프론트엔드(detectFrontend)·선택자 점검(0개 일치 수와 이름, '점검 결과 복사' = buildReport() 복사)·'선택자 복사 시작'(패널을 닫고 startPicker)을 추가로 보여 준다
+
+// report-mode.ts — 제보용 선택자 복사. 전역 저장소 createStorage('app')의 'reportMode'(기본 false). 켜면 getRoot() 안 런처 위에 `.y-report-btn`이 뜬다
+export function isReportMode(): boolean;
+export function setReportMode(on: boolean): void;                  // 저장 + 버튼 붙이기/떼기 즉시 반영(끄면 고르기도 종료)
+export function mountReportMode(getFeatures: () => Feature[]): void; // main이 DOM 준비 후 1회 호출
+export function startPicker(): void;                               // 고르기 모드. 이미 고르는 중이면 취소
+export function buildReport(picked?: { el: Element; x: number; y: number }): string; // 환경·프론트엔드·경로·기능·바꾼 설정·선택자 점검 머리 + (picked가 있으면) 조상 경로·겹친 레이어·자식 요약
+//   고르기: 문서 캡처 단계에서 click·pointerdown·pointerup·mousedown·mouseup·auxclick·contextmenu를 막고(#y-root 안 이벤트는 통과), pointermove·scroll로 `.y-pick-box` 테두리·`.y-pick-tip`을 rAF로 갱신. 클릭하면 navigator.clipboard.writeText 후 종료, Esc 취소.
+//   본문 텍스트·aria-label 값·사용자 이름·트윗 id는 싣지 않는다(text 설정은 `(변경됨, N자)`). report-mode는 HMR 경계가 아니라 바뀌면 전체 새로고침
 
 // root.ts — Shadow DOM 호스트. unmountRoot()로 호스트·테마 감시 제거
 // launcher/settings-panel/root는 import.meta.hot.dispose에서 스스로 정리한다
@@ -192,7 +220,7 @@ export function closeSettingsPanel(): void;  // 열린 패널 닫기
 1. document-start에 즉시: `installInterceptor()` → `installSsrCollector()` → `startRouter()` → `startFeatures(features)`
    (첫 GraphQL 응답이 DOM 준비 전에 올 수 있으므로 기능의 이벤트 구독을 먼저 걸어 둔다. 따라서 기능 `setup`은 DOM에 바로 접근하지 말고 이벤트 안에서 접근할 것)
 2. DOM 준비 후 `startTweetObserver()`
-3. DOM 준비 후 `mountLauncher(features, open)`, 메뉴 `[Y] 설정 열기` → `openSettingsPanel(features)`. `ui:open-settings` 이벤트 → `openSettingsPanel(features, featureId)`
+3. DOM 준비 후 `mountLauncher(features, open)`, `mountReportMode(() => currentFeatures)`. 메뉴 `[Y] 설정 열기` → `openSettingsPanel(features)`, `[Y] 선택자 복사(리포트 모드)` → 리포트 모드가 켜져 있으면 `startPicker()`, 아니면 안내 토스트. `ui:open-settings` 이벤트 → `openSettingsPanel(features, featureId)`
 
 `startFeatures` 직후 `drainEarlyBuffer()`(dev 전용 버퍼 재생)가 호출된다.
 
@@ -295,13 +323,13 @@ export function downloadTweet(t: TweetMedia, template: string, opts?: DownloadOp
 | `data-y-layout-hide-action` | 공백 구분 버튼 id 목록 | 게시물 액션 바의 해당 버튼(답글·재게시·마음에 들어요·북마크·공유·Grok 설명) 숨김 |
 
 - 설정 저장 키(ctx.storage): `width`(select), `hideRight`, `aside.<id>`, `nav.<id>`, `action.<id>`.
-- 설정 패널: 맨 위 강조 액션 '편집 시작'(closePanel), 폭은 segmented, 메뉴 토글은 라벨이 메뉴 이름뿐인 grid(그룹 '왼쪽 메뉴에서 숨기기').
+- 설정 패널: 맨 위 강조 액션 '편집 시작'(closePanel), 폭은 segmented, 메뉴 토글은 라벨이 메뉴 이름뿐인 grid(그룹 '왼쪽 메뉴에서 숨기기'). 그룹 '오른쪽 사이드바'는 맨 위 '사이드바 전체 숨기기'(`hideRight`, collapsesGroup)와 그 아래 블록 토글 grid(`aside.<id>`)로 이루어지며, 전체 숨기기가 켜지면 블록 토글이 접힌다.
 
 ### 화면 편집 모드 (`edit-mode.ts`)
-`startEditMode(opts): () => void` — 실제 x.com 화면에서 숨길 요소를 눌러 고르고 타임라인 폭을 끌어서 정한다. 반환값은 즉시 종료(정리) 함수.
+`startEditMode(opts): () => void` — 실제 x.com 화면에서 숨길 요소를 눌러 고르고 타임라인 폭을 끌어서 정한다. 반환값은 즉시 종료(정리) 함수. 부르기 전에 index.ts가 앱 프레임(`appFrame`)을 확인하고, 없으면 시작하지 않고 오류 토스트를 띄운 뒤 설정 패널(`ui:open-settings { featureId: 'layout' }`)을 다시 연다.
 - 시작하면 `<html>`에 `data-y-layout-editing`을 붙인다. 편집 중에는 숨김 규칙이 꺼지고(`:not([data-y-layout-editing])`), 숨긴 대상은 반투명 + 빨간 빗금으로 보인다. 셀도 1px로 접지 않는다.
 - 대상 ↔ 설정 키: `nav.<id>` ↔ `navLink(href)`, `action.<id>` ↔ 액션 버튼 셀렉터(사이드바보다 우선), `aside.<id>` ↔ 블록 셀렉터(전체 aside보다 우선: 블록 위는 그 블록만, 블록 사이 빈 곳은 사이드바 전체), `hideRight` ↔ `aside`. 대상을 누르면 그 값을 뒤집어 저장하고 즉시 반영한다.
-- 문서 캡처 단계에서 click·pointerdown·mousedown·auxclick을 막아 x.com의 원래 동작(링크 이동 등)을 막는다. Y UI(`#y-root`) 안의 이벤트는 건드리지 않는다.
+- 문서 캡처 단계에서 click·pointerdown·pointerup·mousedown·mouseup·auxclick을 페이지 전체에서 막아 x.com의 원래 동작(링크 이동 등)을 막는다. 앱 프레임 밖에 포털로 뜨는 메뉴·팝오버도 포함. Y UI(`#y-root`) 안의 이벤트는 건드리지 않는다. 숨김 토글은 왼쪽 클릭이고 대상이 Element일 때만 한다.
 - 올려 둔 대상 표시, 폭 손잡이, 아래쪽 막대('변경 n개' · 되돌리기 · 완료)는 `getRoot()` shadow 안의 고정 레이어에 그린다(x.com DOM에 요소를 넣지 않음). 위치는 스크롤·resize에 rAF로 따라간다.
 - 폭 손잡이: `main` 오른쪽 끝. 끌면 가장 가까운 WIDTH_OPTIONS 단계로 붙고, 1000px 단계를 충분히 넘기면 `max`.
 - 되돌리기: 편집 시작 때의 값으로 복원. 완료·Esc: 종료 후 `ui:open-settings { featureId: 'layout' }`.
@@ -337,13 +365,15 @@ export function formatFollowerLimit(n: number): string;   // 0 → '꺼 둠', LI
 - 동작: `x:tweet`마다 article 판정(작성자 = `getTweetAuthor`, 배지 = 인용 프레임 밖 작성자 영역의 `SEL_FEED.verifiedBadge`). 상세 화면 본문(URL의 status id == `getTweetId(article)`)은 제외. hide면 article에 `data-y-feed-hidden`. unknown은 pending에 두고 `x:graphql`로 사용자 정보가 갱신되면 pending(연결된 것만)을 다시 판정. 설정 `onChange`와 `x:route`는 처리한 article 전체를 다시 판정한다(연결이 끊긴 것은 버림). 정리 시 style·html 속성·article 속성·구독을 모두 제거한다.
 - 한계: 팔로워 수는 X 응답 데이터에서만 얻고 응답 시점의 값이며 메모리에만 최대 5000명을 둔다. 모르면 보여 둔다. 재게시는 원작자 기준으로 판정하고 인용 트윗 작성자는 판정하지 않는다. 광고 게시물은 작성 시각 링크가 없어 `x:tweet`이 발행되지 않으므로 인증 판정 대상이 아니다(광고 숨김으로 가린다).
 
-## share-copy 기능 내부 계약 (`src/features/share-copy/`)
+## convenience 기능 내부 계약 (`src/features/convenience/`)
 
-`defineFeature({ id: 'shareCopy', name: '링크 복사', defaultEnabled: true })`. 설정 항목 없음.
+`defineFeature({ id: 'convenience', name: '편의 기능', defaultEnabled: true })`. 하위 기능마다 `start()`가 정리 함수를 반환하고, `index.ts`가 토글 `onChange`로 즉시 켜고 끈다. 기능 정리 시 둘 다 정리한다. 이전 `shareCopy` 저장값은 이전하지 않는다.
 
-- 문서 캡처 단계 `contextmenu` 리스너 하나. 대상이 `SEL.shareButton` 안이고 인용 프레임 밖이면 `closest(SEL.tweet)` 게시물의 `tweetUrl(article)`(`https://x.com/<getTweetAuthor>/status/<getTweetId>`, 못 얻으면 null)을 구한다.
-- 주소가 있으면 `preventDefault`·`stopPropagation` 후 `navigator.clipboard.writeText`, 결과 토스트('링크를 복사했어요.' / '링크를 복사하지 못했어요.'). 주소가 없으면 브라우저 기본 메뉴를 그대로 둔다.
-- 재게시는 원 게시물 링크(X '링크 복사'와 같음). 가상 스크롤 재렌더와 무관하게 버튼마다 리스너를 붙이지 않는다. 정리 시 리스너만 제거.
+- 저장 키(ctx.storage, toggle, 기본 true): `shareCopy`('공유 버튼을 우클릭하면 링크 복사'), `mediaPhotoFirst`('프로필 미디어 탭에서 사진 먼저 보기').
+- `shareCopy`(`share-copy.ts`): 문서 캡처 단계 `contextmenu` 리스너 하나. 대상이 `SEL.shareButton` 안이고 인용 프레임 밖이면 `closest(SEL.tweet)` 게시물의 `tweetUrl(article)`(`https://x.com/<getTweetAuthor>/status/<getTweetId>`, 못 얻으면 null)을 구한다. 주소가 있으면 `preventDefault`·`stopPropagation` 후 `navigator.clipboard.writeText`, 결과 토스트('링크를 복사했어요.' / '링크를 복사하지 못했어요.'). 주소가 없으면 브라우저 기본 메뉴를 그대로 둔다. 재게시는 원 게시물 링크. 정리 시 리스너만 제거.
+- `mediaPhotoFirst`(`media-photo.ts`, 경로 판정은 순수 함수 `media-route.ts`): X 프로필 미디어 탭은 주소로 보기를 구분한다(동영상 `/<user>/media`, 사진 `?filter=photo`, 생방송 `?filter=live`; 선택은 저장되지 않음). `x:route`에서 `pathname`이 `/<user>/media`(끝 슬래시 허용, 예약 경로 `i`·`home`·`explore`·`notifications`·`messages`·`settings`·`search`·`compose` 등 제외)이고 `filter`가 없고 `prev`가 없거나 `prev.pathname`과 다를 때만 사진으로 전환한다. 같은 경로 안의 변경(드롭다운에서 동영상 재선택)은 건드리지 않는다.
+- 전환: `unsafeWindow.history.replaceState(state, '', 기존 search·hash 보존 + filter=photo)` 후 `unsafeWindow.dispatchEvent(new PopStateEvent('popstate'))`로 X 라우터가 새로고침 없이 전환하게 한다. `router.ts` check 재진입을 피하려고 다음 틱(`setTimeout 0`)에 실행하고, 그 사이 주소가 바뀌었거나 정리됐으면 취소한다. 첫 로드(`prev` null)는 하이드레이션 전이라 선택된 드롭다운 탭(`[role="tab"][aria-selected="true"][aria-haspopup]`)이 DOM에 나타날 때까지 MutationObserver로 기다린 뒤 전환한다(최대 15초, 대기 중 주소가 바뀌거나 정리되면 취소). 정리 시 구독·타이머·옵저버를 모두 해제.
+- 한계: 탭을 클릭해 들어가면 X가 동영상 목록을 먼저 한 번 요청한 뒤 전환되므로 잠깐 보일 수 있다. 동영상을 골라 본 뒤 다른 페이지에 갔다 오면 다시 사진으로 열린다.
 
 ## 메타데이터
 `userscript.meta.ts`: `match` x.com·twitter.com, `'run-at': 'document-start'`, `connect: ['pbs.twimg.com', 'video.twimg.com']`.

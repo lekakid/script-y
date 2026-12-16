@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { UserInfo } from '../src/features/feed-filter/users';
-import { LIMIT_ALL, formatFollowerLimit, shouldHide, type VerifiedOptions } from '../src/features/feed-filter/verified';
+import type { UserInfo } from '@/features/feed-filter/users';
+import { LIMIT_ALL, formatFollowerLimit, shouldHide, type VerifiedOptions } from '@/features/feed-filter/verified';
 
 const opts = (o: Partial<VerifiedOptions> = {}): VerifiedOptions => ({ enabled: true, maxFollowers: null, exceptFollowing: false, ...o });
 const u = (o: Partial<UserInfo> = {}): UserInfo => ({ blue: true, type: null, followers: 100, following: false, ...o });

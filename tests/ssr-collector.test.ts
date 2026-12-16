@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { bus, type AppEvents } from '../src/core/events';
-import { observeSsrScripts } from '../src/x/ssr-observe';
+import { bus, type AppEvents } from '@/core/events';
+import { observeSsrScripts } from '@/x/ssr-observe';
 
 type G = AppEvents['x:graphql'];
 

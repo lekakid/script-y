@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseGraphQL } from '../src/features/downloader/parser';
+import { parseGraphQL } from '@/features/downloader/parser';
 import photos from './fixtures/photos.json';
 import video from './fixtures/video.json';
 import gif from './fixtures/gif.json';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { demuxMp4 } from '../src/features/downloader/mp4';
+import { demuxMp4 } from '@/features/downloader/mp4';
 
 const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
 const u16 = (n: number) => [(n >>> 8) & 255, n & 255];

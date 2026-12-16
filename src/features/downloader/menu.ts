@@ -1,4 +1,4 @@
-import { getRoot } from '../../ui/root';
+import { getRoot } from '@/ui/root';
 
 export interface TargetMenuItem {
   label: string;

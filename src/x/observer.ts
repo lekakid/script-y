@@ -1,4 +1,4 @@
-import { bus } from '../core/events';
+import { bus } from '@/core/events';
 import { SEL } from './selectors';
 import { getActionBar, getTweetId } from './tweet';
 

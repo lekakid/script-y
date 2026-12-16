@@ -2,20 +2,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fetchBlob = vi.fn();
 const saveBlob = vi.fn();
-vi.mock('../src/features/downloader/downloader', () => ({
+vi.mock('@/features/downloader/downloader', () => ({
   fetchBlob: (u: string) => fetchBlob(u),
   saveBlob: (b: Blob, n: string) => saveBlob(b, n),
   downloadFile: vi.fn(),
 }));
 const canConvertGif = vi.fn();
 const mp4ToGif = vi.fn();
-vi.mock('../src/features/downloader/gif', () => ({
+vi.mock('@/features/downloader/gif', () => ({
   canConvertGif: () => canConvertGif(),
   mp4ToGif: (b: Blob) => mp4ToGif(b),
 }));
 
-import { downloadTweet } from '../src/features/downloader/queue';
-import type { TweetMedia } from '../src/features/downloader/types';
+import { downloadTweet } from '@/features/downloader/queue';
+import type { TweetMedia } from '@/features/downloader/types';
 
 const tweet = (types: Array<'gif' | 'photo'>): TweetMedia => ({
   tweetId: '123',

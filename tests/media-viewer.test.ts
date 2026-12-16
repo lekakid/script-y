@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { getMediaViewerTweet } from '../src/x/tweet';
+import { getMediaViewerTweet } from '@/x/tweet';
 
 describe('getMediaViewerTweet', () => {
   it('photo/video 경로에서 id·screen_name', () => {

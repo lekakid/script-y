@@ -1,5 +1,5 @@
 import { unsafeWindow } from '$';
-import { bus } from '../core/events';
+import { bus } from '@/core/events';
 import { GRAPHQL_PATH_RE } from './selectors';
 
 const FLAG = '__Y_INTERCEPTOR__';

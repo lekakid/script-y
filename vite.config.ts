@@ -1,9 +1,11 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import monkey from 'vite-plugin-monkey';
 import { releaseMeta, userscript } from './userscript.meta';
 
 // https://vitejs.dev/config/
 export default defineConfig(({ command }) => ({
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   plugins: [
     monkey({
       entry: 'src/main.ts',

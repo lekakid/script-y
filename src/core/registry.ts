@@ -1,7 +1,7 @@
 import type { Feature, FeatureContext } from './feature';
 import { bus } from './events';
-import { createStorage } from '../lib/storage';
-import { createLogger } from '../lib/log';
+import { createStorage } from '@/lib/storage';
+import { createLogger } from '@/lib/log';
 import { createSettings } from './settings';
 
 const settings = createStorage('features');

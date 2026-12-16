@@ -9,8 +9,8 @@ import {
   writeSelect,
   writeToggle,
   type SettingsItem,
-} from '../src/core/settings';
-import type { ScopedStorage } from '../src/lib/storage';
+} from '@/core/settings';
+import type { ScopedStorage } from '@/lib/storage';
 
 function memStorage(init: Record<string, unknown> = {}): ScopedStorage {
   const m = new Map(Object.entries(init));

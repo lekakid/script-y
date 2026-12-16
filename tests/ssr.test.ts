@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractSsrJson, hasSsrData } from '../src/x/ssr-extract';
+import { extractSsrJson, hasSsrData } from '@/x/ssr-extract';
 
 /** 가짜 값으로 만든 스트림 script 텍스트: JSON을 문자열로 직렬화(1회)해 JS 리터럴로 한 번 더 감싼다. */
 function stream(obj: unknown, before = 'self.$R=self.$R||[];$R[0]("a b");', after = ';$R[1]=1'): string {

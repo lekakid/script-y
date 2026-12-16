@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseUsers, UserStore } from '../src/features/feed-filter/users';
+import { parseUsers, UserStore } from '@/features/feed-filter/users';
 
 const user = (name: string, extra: Record<string, unknown> = {}) => ({
   __typename: 'User',

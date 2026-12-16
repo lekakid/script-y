@@ -1,9 +1,9 @@
-import type { Feature } from '../core/feature';
+import type { Feature } from '@/core/feature';
+import convenience from './convenience';
 import downloader from './downloader';
 import feedFilter from './feed-filter';
 import layout from './layout';
-import shareCopy from './share-copy';
 
-const features: Feature[] = [downloader, layout, feedFilter, shareCopy];
+const features: Feature[] = [downloader, layout, feedFilter, convenience];
 
 export default features;
