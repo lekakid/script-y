@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TEMPLATE } from '../src/features/downloader/filename';
-import { getGifConvert, getTemplate, previewFilename } from '../src/features/downloader/settings';
-import type { ScopedStorage } from '../src/lib/storage';
+import { DEFAULT_TEMPLATE } from '@/features/downloader/filename';
+import { getGifConvert, getTemplate, previewFilename } from '@/features/downloader/settings';
+import type { ScopedStorage } from '@/lib/storage';
 
 describe('previewFilename', () => {
   it('기본 템플릿 예시', () => {

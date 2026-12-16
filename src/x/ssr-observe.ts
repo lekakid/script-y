@@ -1,4 +1,4 @@
-import { bus } from '../core/events';
+import { bus } from '@/core/events';
 import { extractSsrJson, hasSsrData } from './ssr-extract';
 
 // 같은 script를 두 번 처리하지 않기 위한 표시

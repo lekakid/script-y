@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ScopedStorage } from '../src/lib/storage';
+import type { ScopedStorage } from '@/lib/storage';
 
-vi.mock('../src/ui/root', () => ({
+vi.mock('@/ui/root', () => ({
   getRoot: () => {
     let host = document.getElementById('y-root');
     if (!host) {
@@ -19,12 +19,12 @@ vi.mock('../src/ui/root', () => ({
 
 // happy-dom은 `:has(> div > form)`처럼 자식 결합자가 겹친 :has()를 잘못 매칭(항상 참)하므로
 // 검색창 셀렉터만 속성 기반으로 바꿔 쓴다. 나머지 사이드바 셀렉터는 실제 값을 쓴다.
-vi.mock('../src/x/selectors', async (importOriginal) => {
-  const orig = await importOriginal<typeof import('../src/x/selectors')>();
+vi.mock('@/x/selectors', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('@/x/selectors')>();
   return { ...orig, SEL_LAYOUT: { ...orig.SEL_LAYOUT, asideSearch: '[data-app-frame] aside [data-test-search]' } };
 });
 
-import { startEditMode } from '../src/features/layout/edit-mode';
+import { startEditMode } from '@/features/layout/edit-mode';
 
 function mkStorage(init: Record<string, unknown> = {}): ScopedStorage & { data: Record<string, unknown> } {
   const data = { ...init };

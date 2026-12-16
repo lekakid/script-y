@@ -1,4 +1,4 @@
-import { defineFeature, type FeatureContext } from '../../core/feature';
+import { defineFeature, type FeatureContext } from '@/core/feature';
 import { startMediaPhoto } from './media-photo';
 import { startShareCopy } from './share-copy';
 

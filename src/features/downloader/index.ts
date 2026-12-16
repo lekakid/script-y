@@ -1,8 +1,8 @@
-import { defineFeature } from '../../core/feature';
-import { addActionButton, removeActionButtons } from '../../ui/action-bar-slot';
-import { SEL_MEDIA_VIEWER } from '../../x/selectors';
-import { getActionBar, getMediaViewerTweet, getMediaViewerTweetId, getQuotedTweet, getTweetAuthor, isInMediaViewer } from '../../x/tweet';
-import { toast } from '../../lib/toast';
+import { defineFeature } from '@/core/feature';
+import { addActionButton, removeActionButtons } from '@/ui/action-bar-slot';
+import { SEL_MEDIA_VIEWER } from '@/x/selectors';
+import { getActionBar, getMediaViewerTweet, getMediaViewerTweetId, getQuotedTweet, getTweetAuthor, isInMediaViewer } from '@/x/tweet';
+import { toast } from '@/lib/toast';
 import { createDownloadButton, removeButtonStyle, type ButtonState, type DownloadButton } from './button';
 import { parseGraphQL } from './parser';
 import { collectFromDom, hasMediaInDom, hasUnsupportedVideo, visiblePhotos, type MediaScope, type VisiblePhoto } from './dom-fallback';

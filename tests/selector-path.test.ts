@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ancestorPath, childSummary, describeElement, layerStack } from '../src/lib/selector-path';
+import { ancestorPath, childSummary, describeElement, layerStack } from '@/lib/selector-path';
 
 beforeEach(() => {
   document.body.innerHTML = '';

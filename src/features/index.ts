@@ -1,4 +1,4 @@
-import type { Feature } from '../core/feature';
+import type { Feature } from '@/core/feature';
 import convenience from './convenience';
 import downloader from './downloader';
 import feedFilter from './feed-filter';

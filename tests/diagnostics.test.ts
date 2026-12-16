@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { checkSelectors, detectFrontend, maskXPath, maskXValue } from '../src/x/diagnostics';
+import { checkSelectors, detectFrontend, maskXPath, maskXValue } from '@/x/diagnostics';
 
 beforeEach(() => {
   document.body.innerHTML = '';
@@ -89,7 +89,7 @@ describe('maskXValue', () => {
 
 describe('describeElement + maskXValue', () => {
   it('id의 트윗 id와 예전 UI data-testid의 사용자 이름을 가린다', async () => {
-    const { describeElement } = await import('../src/lib/selector-path');
+    const { describeElement } = await import('@/lib/selector-path');
     const a = document.createElement('a');
     a.id = '1234567890123-time';
     a.setAttribute('href', '/someone/status/1234567890123');

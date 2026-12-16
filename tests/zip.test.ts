@@ -2,16 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fetchBlob = vi.fn();
 const saveBlob = vi.fn();
-vi.mock('../src/features/downloader/downloader', () => ({
+vi.mock('@/features/downloader/downloader', () => ({
   fetchBlob: (u: string) => fetchBlob(u),
   saveBlob: (b: Blob, n: string) => saveBlob(b, n),
 }));
 
-import { downloadTweet } from '../src/features/downloader/queue';
-import { formatZipName } from '../src/features/downloader/filename';
-import { getZipOptions } from '../src/features/downloader/settings';
-import type { TweetMedia } from '../src/features/downloader/types';
-import type { ScopedStorage } from '../src/lib/storage';
+import { downloadTweet } from '@/features/downloader/queue';
+import { formatZipName } from '@/features/downloader/filename';
+import { getZipOptions } from '@/features/downloader/settings';
+import type { TweetMedia } from '@/features/downloader/types';
+import type { ScopedStorage } from '@/lib/storage';
 
 const mk = (n: number, ext = 'jpg'): TweetMedia => ({
   tweetId: '123',

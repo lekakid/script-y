@@ -1,5 +1,5 @@
-import type { Feature } from '../core/feature';
-import { isFeatureEnabled, setFeatureEnabled } from '../core/registry';
+import type { Feature } from '@/core/feature';
+import { isFeatureEnabled, setFeatureEnabled } from '@/core/registry';
 import {
   getSettingsSections,
   onSettingsChange,
@@ -12,10 +12,10 @@ import {
   writeText,
   writeToggle,
   type SettingsItem,
-} from '../core/settings';
-import { getScriptInfo } from '../lib/script-info';
-import { toast } from '../lib/toast';
-import { checkSelectors, detectFrontend, type Frontend } from '../x/diagnostics';
+} from '@/core/settings';
+import { getScriptInfo } from '@/lib/script-info';
+import { toast } from '@/lib/toast';
+import { checkSelectors, detectFrontend, type Frontend } from '@/x/diagnostics';
 import { buildReport, isReportMode, setReportMode, startPicker } from './report-mode';
 import { getRoot, refreshTheme } from './root';
 

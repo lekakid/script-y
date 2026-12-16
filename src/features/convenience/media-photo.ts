@@ -1,5 +1,5 @@
 import { unsafeWindow } from '$';
-import type { FeatureContext } from '../../core/feature';
+import type { FeatureContext } from '@/core/feature';
 import { photoUrl, shouldSwitchToPhoto } from './media-route';
 
 const TAB_SELECTOR = '[role="tab"][aria-selected="true"][aria-haspopup]';

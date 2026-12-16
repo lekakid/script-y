@@ -1,4 +1,4 @@
-import type { ScopedStorage } from '../lib/storage';
+import type { ScopedStorage } from '@/lib/storage';
 
 /**
  * 기능별 설정 섹션 레지스트리. 기능은 setup에서 ctx.settings로 항목을 등록하고,

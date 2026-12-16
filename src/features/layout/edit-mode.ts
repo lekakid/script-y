@@ -1,6 +1,6 @@
-import { SEL_LAYOUT as S } from '../../x/selectors';
-import type { ScopedStorage } from '../../lib/storage';
-import { getRoot } from '../../ui/root';
+import { SEL_LAYOUT as S } from '@/x/selectors';
+import type { ScopedStorage } from '@/lib/storage';
+import { getRoot } from '@/ui/root';
 import { ATTR } from './css';
 import { ACTION_ITEMS, ASIDE_ITEMS, NAV_ITEMS } from './options';
 

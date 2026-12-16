@@ -1,4 +1,4 @@
-import { SEL_LAYOUT as S, X_PATH } from '../../x/selectors';
+import { SEL_LAYOUT as S, X_PATH } from '@/x/selectors';
 
 /** 레이아웃 설정 항목 정의(메뉴·사이드바 블록·폭). 저장 키는 ctx.storage 기준. */
 

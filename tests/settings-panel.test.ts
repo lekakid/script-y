@@ -1,26 +1,26 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Feature } from '../src/core/feature';
-import { createSettings } from '../src/core/settings';
-import type { ScopedStorage } from '../src/lib/storage';
+import type { Feature } from '@/core/feature';
+import { createSettings } from '@/core/settings';
+import type { ScopedStorage } from '@/lib/storage';
 
 const enabled = new Map<string, boolean>();
-vi.mock('../src/core/registry', () => ({
+vi.mock('@/core/registry', () => ({
   isFeatureEnabled: (f: Feature) => enabled.get(f.id) ?? f.defaultEnabled,
   setFeatureEnabled: (id: string, v: boolean) => void enabled.set(id, v),
 }));
-vi.mock('../src/lib/toast', () => ({ toast: vi.fn() }));
-vi.mock('../src/ui/report-mode', () => ({
+vi.mock('@/lib/toast', () => ({ toast: vi.fn() }));
+vi.mock('@/ui/report-mode', () => ({
   isReportMode: () => false,
   setReportMode: vi.fn(),
   startPicker: vi.fn(),
   buildReport: () => '',
 }));
-vi.mock('../src/lib/script-info', () => ({
+vi.mock('@/lib/script-info', () => ({
   getScriptInfo: () => ({ name: 'Y', version: '0.0.1', handler: 'Tampermonkey', handlerVersion: '5.0' }),
 }));
 
-const { openSettingsPanel, closeSettingsPanel } = await import('../src/ui/settings-panel');
+const { openSettingsPanel, closeSettingsPanel } = await import('@/ui/settings-panel');
 
 function memStorage(): ScopedStorage & { m: Map<string, unknown> } {
   const m = new Map<string, unknown>();

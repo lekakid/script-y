@@ -5,7 +5,7 @@
 // SSR 데이터 script(삭제 시점의 완전한 텍스트)를 window.__yEarly에 모아 둔다. 본체는 기능 구독을 건 뒤 drainEarlyBuffer()로 재생한다.
 // 운영 빌드(Tampermonkey)에서는 __yEarly가 없으므로 아무 일도 하지 않는다.
 
-import { bus } from '../core/events';
+import { bus } from '@/core/events';
 import { GRAPHQL_PATH_RE } from './selectors';
 import { extractSsrJson } from './ssr-extract';
 

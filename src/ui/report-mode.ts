@@ -1,11 +1,11 @@
-import type { Feature } from '../core/feature';
-import { isFeatureEnabled } from '../core/registry';
-import { getSettingsSections, readRange, readSelect, readText, readToggle } from '../core/settings';
-import { createStorage } from '../lib/storage';
-import { getScriptInfo } from '../lib/script-info';
-import { ancestorPath, childSummary, describeElement, layerStack } from '../lib/selector-path';
-import { toast } from '../lib/toast';
-import { checkSelectors, detectFrontend, maskXPath, maskXValue } from '../x/diagnostics';
+import type { Feature } from '@/core/feature';
+import { isFeatureEnabled } from '@/core/registry';
+import { getSettingsSections, readRange, readSelect, readText, readToggle } from '@/core/settings';
+import { createStorage } from '@/lib/storage';
+import { getScriptInfo } from '@/lib/script-info';
+import { ancestorPath, childSummary, describeElement, layerStack } from '@/lib/selector-path';
+import { toast } from '@/lib/toast';
+import { checkSelectors, detectFrontend, maskXPath, maskXValue } from '@/x/diagnostics';
 import { getRoot, isDarkTheme, refreshTheme } from './root';
 
 /**

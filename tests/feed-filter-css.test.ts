@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ARTICLE_ATTR, ATTR, buildFeedCss, COLLAPSE, feedAttrs } from '../src/features/feed-filter/css';
-import { SEL_FEED } from '../src/x/selectors';
+import { ARTICLE_ATTR, ATTR, buildFeedCss, COLLAPSE, feedAttrs } from '@/features/feed-filter/css';
+import { SEL_FEED } from '@/x/selectors';
 
 describe('feedAttrs', () => {
   it('기본은 모두 null', () => {

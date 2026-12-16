@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { collectFromDom, hasMediaInDom, hasUnsupportedVideo, visibleRatio } from '../src/features/downloader/dom-fallback';
+import { collectFromDom, hasMediaInDom, hasUnsupportedVideo, visibleRatio } from '@/features/downloader/dom-fallback';
 
 function article(html: string): HTMLElement {
   const el = document.createElement('article');

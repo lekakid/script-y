@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { hrefIs } from '../src/x/selectors';
+import { hrefIs } from '@/x/selectors';
 
 describe('hrefIs', () => {
   const matches = (href: string): boolean => {

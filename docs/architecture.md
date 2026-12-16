@@ -23,6 +23,8 @@ src/
 
 GM API는 항상 `import { GM_xxx, unsafeWindow } from '$'`로 가져온다(`@grant` 자동 생성).
 
+src 내부 모듈은 다른 폴더를 가리킬 때 `@/` 별칭으로 import한다(`@` = `src/`). 같은 폴더 안(`./`)은 상대경로를 쓴다.
+
 ## 공용 계약 (시그니처 고정 — 바꾸지 말 것)
 
 ### `src/core/events.ts`
@@ -43,8 +45,8 @@ export const bus: EventBus<AppEvents>;
 
 ### `src/core/feature.ts`
 ```ts
-import type { ScopedStorage } from '../lib/storage';
-import type { Logger } from '../lib/log';
+import type { ScopedStorage } from '@/lib/storage';
+import type { Logger } from '@/lib/log';
 import type { SettingsApi } from './settings';
 import type { EventBus, AppEvents } from './events';
 

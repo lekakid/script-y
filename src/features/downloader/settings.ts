@@ -1,4 +1,4 @@
-import type { ScopedStorage } from '../../lib/storage';
+import type { ScopedStorage } from '@/lib/storage';
 import { DEFAULT_TEMPLATE, formatFilename } from './filename';
 import type { MediaItem, TweetMedia } from './types';
 

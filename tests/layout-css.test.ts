@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildLayoutCss, layoutAttrs } from '../src/features/layout/css';
-import { ASIDE_ITEMS, NAV_ITEMS, type LayoutState } from '../src/features/layout/options';
-import { SEL_LAYOUT } from '../src/x/selectors';
+import { buildLayoutCss, layoutAttrs } from '@/features/layout/css';
+import { ASIDE_ITEMS, NAV_ITEMS, type LayoutState } from '@/features/layout/options';
+import { SEL_LAYOUT } from '@/x/selectors';
 
 const base: LayoutState = {
   width: '',

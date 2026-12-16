@@ -1,7 +1,7 @@
-import type { FeatureContext } from '../../core/feature';
-import { toast } from '../../lib/toast';
-import { SEL } from '../../x/selectors';
-import { getTweetAuthor, getTweetId } from '../../x/tweet';
+import type { FeatureContext } from '@/core/feature';
+import { toast } from '@/lib/toast';
+import { SEL } from '@/x/selectors';
+import { getTweetAuthor, getTweetId } from '@/x/tweet';
 
 /** 게시물 주소. 재게시는 getTweetId·getTweetAuthor가 원 게시물을 돌려주므로 원 게시물 링크가 된다 */
 export function tweetUrl(article: HTMLElement): string | null {

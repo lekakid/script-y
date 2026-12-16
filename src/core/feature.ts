@@ -1,5 +1,5 @@
-import type { ScopedStorage } from '../lib/storage';
-import type { Logger } from '../lib/log';
+import type { ScopedStorage } from '@/lib/storage';
+import type { Logger } from '@/lib/log';
 import type { SettingsApi } from './settings';
 import type { EventBus, AppEvents } from './events';
 

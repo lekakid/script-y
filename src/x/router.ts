@@ -1,5 +1,5 @@
 import { unsafeWindow } from '$';
-import { bus } from '../core/events';
+import { bus } from '@/core/events';
 
 let started = false;
 let prev: URL | null = null;

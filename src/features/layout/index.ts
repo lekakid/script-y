@@ -1,7 +1,7 @@
-import { defineFeature } from '../../core/feature';
-import { addStyle } from '../../lib/style';
-import { toast } from '../../lib/toast';
-import { SEL_LAYOUT } from '../../x/selectors';
+import { defineFeature } from '@/core/feature';
+import { addStyle } from '@/lib/style';
+import { toast } from '@/lib/toast';
+import { SEL_LAYOUT } from '@/x/selectors';
 import { buildLayoutCss, layoutAttrs } from './css';
 import { startEditMode } from './edit-mode';
 import { ACTION_ITEMS, ASIDE_ITEMS, NAV_ITEMS, WIDTH_OPTIONS, type LayoutState } from './options';

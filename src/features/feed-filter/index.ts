@@ -1,8 +1,8 @@
-import { defineFeature } from '../../core/feature';
-import { addStyle } from '../../lib/style';
-import { createStorage } from '../../lib/storage';
-import { SEL, SEL_FEED } from '../../x/selectors';
-import { getTweetAuthor, getTweetId } from '../../x/tweet';
+import { defineFeature } from '@/core/feature';
+import { addStyle } from '@/lib/style';
+import { createStorage } from '@/lib/storage';
+import { SEL, SEL_FEED } from '@/x/selectors';
+import { getTweetAuthor, getTweetId } from '@/x/tweet';
 import { ARTICLE_ATTR, buildFeedCss, feedAttrs } from './css';
 import { userStore } from './users';
 import { LIMIT_ALL, formatFollowerLimit, shouldHide, type Verdict, type VerifiedOptions } from './verified';

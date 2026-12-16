@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TEMPLATE, formatFilename } from '../src/features/downloader/filename';
-import type { MediaItem, TweetMedia } from '../src/features/downloader/types';
+import { DEFAULT_TEMPLATE, formatFilename } from '@/features/downloader/filename';
+import type { MediaItem, TweetMedia } from '@/features/downloader/types';
 
 const item: MediaItem = { type: 'photo', url: 'u', ext: 'jpg' };
 const tweet: TweetMedia = { tweetId: '123', screenName: 'alice', createdAt: '2025-03-05T14:30:00.000Z', media: [item] };

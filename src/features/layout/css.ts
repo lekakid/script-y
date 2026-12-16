@@ -1,4 +1,4 @@
-import { SEL_LAYOUT as S } from '../../x/selectors';
+import { SEL_LAYOUT as S } from '@/x/selectors';
 import { ACTION_ITEMS, ASIDE_ITEMS, NAV_ITEMS, WIDTH_PX, type LayoutState } from './options';
 
 /** html에 붙는 속성 이름 */
