@@ -7,7 +7,7 @@ export const userscript: MonkeyUserScript = {
   namespace: 'npm/vite-plugin-monkey',
   match: ['https://x.com/*', 'https://twitter.com/*'],
   'run-at': 'document-start',
-  connect: ['pbs.twimg.com', 'video.twimg.com'],
+  connect: ['pbs.twimg.com', 'video.twimg.com', 'cdn.jsdelivr.net'],
 };
 
 const RELEASES = 'https://github.com/lekakid/script-y/releases';

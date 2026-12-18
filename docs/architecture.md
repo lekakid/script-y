@@ -12,6 +12,7 @@ src/
 │  ├─ downloader/
 │  ├─ layout/         # 화면 폭·메뉴·사이드바·액션 바 숨김(css.ts, options.ts, edit-mode.ts)
 │  ├─ feed-filter/    # 광고·팔로우 추천·인증 계정·키워드 게시물 거르기(css.ts, users.ts, verified.ts, keywords.ts, tweets.ts)
+│  ├─ emoji-glyph/    # 이모지를 Twemoji 이미지(jsDelivr SVG를 GM_xmlhttpRequest로 받아 data URL)로 바꾸고, 두부로 나오는 특수 문자(사마리아 등)를 local() 폰트 span으로 감싸 표시(ranges.ts, css.ts, wrap.ts, twemoji.ts; fonts/는 설치 안 된 사용자용 내장 폰트 서브셋·OFL·출처 README)
 │  └─ convenience/    # 편의 기능: 공유 버튼 우클릭 링크 복사, 프로필 미디어 탭 사진 먼저 보기, 미디어 마우스 끌어 넘기기(share-copy.ts, media-photo.ts, media-route.ts, media-drag.ts, feed-drag.ts, drag-common.ts, media-drag-math.ts; 테스트는 tests/media-drag-math.test.ts)
 ├─ core/              # 기능 시스템: feature, registry, events, settings
 ├─ x/                 # X 사이트 지식: 후킹, 옵저버, 라우터, 셀렉터, 트윗 DOM, 제보용 진단(diagnostics)
