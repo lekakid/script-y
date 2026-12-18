@@ -2,8 +2,10 @@ import { defineFeature } from '@/core/feature';
 import { addStyle } from '@/lib/style';
 import { createStorage } from '@/lib/storage';
 import { SEL, SEL_FEED } from '@/x/selectors';
-import { getTweetAuthor, getTweetId } from '@/x/tweet';
+import { getQuotedTweet, getTweetAuthor, getTweetId } from '@/x/tweet';
 import { ARTICLE_ATTR, buildFeedCss, feedAttrs } from './css';
+import { matchKeyword, parseKeywords } from './keywords';
+import { tweetStore } from './tweets';
 import { userStore } from './users';
 import { LIMIT_ALL, formatFollowerLimit, shouldHide, type Verdict, type VerifiedOptions } from './verified';
 
@@ -25,7 +27,7 @@ function isDetailBody(article: HTMLElement): boolean {
 export default defineFeature({
   id: 'feedFilter',
   name: '피드 필터',
-  description: '광고·추천·인증 계정 게시물을 타임라인에서 걸러냅니다',
+  description: '광고·추천·인증 계정·키워드 게시물을 타임라인에서 걸러냅니다',
   defaultEnabled: true,
   setup(ctx) {
     const { storage } = ctx;
@@ -70,10 +72,45 @@ export default defineFeature({
       }
     }
 
-    function judge(article: HTMLElement, opts: VerifiedOptions): Verdict {
-      if (!opts.enabled || isDetailBody(article)) return 'show';
+    /** 키워드 파싱 캐시(저장된 문자열이 바뀌면 다시 파싱) */
+    let kwRaw: string | null = null;
+    let kwList: string[] = [];
+    function keywords(): string[] {
+      const v = storage.get<unknown>('keywords', '');
+      const raw = typeof v === 'string' ? v : '';
+      if (raw !== kwRaw) {
+        kwRaw = raw;
+        kwList = parseKeywords(raw);
+      }
+      return kwList;
+    }
+
+    function judgeVerified(article: HTMLElement, opts: VerifiedOptions): Verdict {
+      if (!opts.enabled) return 'show';
       const author = getTweetAuthor(article);
       return shouldHide({ badge: hasBlueBadge(article), user: author ? userStore.get(author) : undefined, opts });
+    }
+
+    function judgeKeyword(article: HTMLElement): Verdict {
+      const list = keywords();
+      if (!list.length) return 'show';
+      const id = getTweetId(article);
+      const own = id ? tweetStore.get(id) : undefined;
+      if (!own) return 'unknown';
+      if (matchKeyword(own.text, list)) return 'hide';
+      if (!readBool('keywordsQuoted', true)) return 'show';
+      const quotedId = own.quotedId ?? getQuotedTweet(article)?.id;
+      if (!quotedId) return 'show';
+      const quoted = tweetStore.get(quotedId);
+      if (!quoted) return 'unknown';
+      return matchKeyword(quoted.text, list) ? 'hide' : 'show';
+    }
+
+    function judge(article: HTMLElement, opts: VerifiedOptions): Verdict {
+      if (isDetailBody(article)) return 'show';
+      const verdicts = [judgeVerified(article, opts), judgeKeyword(article)];
+      if (verdicts.includes('hide')) return 'hide';
+      return verdicts.includes('unknown') ? 'unknown' : 'show';
     }
 
     function evaluate(article: HTMLElement, opts: VerifiedOptions): void {
@@ -123,6 +160,17 @@ export default defineFeature({
       onChange,
     });
 
+    // text 항목은 group이 없어 소제목을 그리지 않으므로, 소제목 '키워드'를 여는 토글을 먼저 등록한다
+    ctx.settings.toggle({ key: 'keywordsQuoted', label: '인용된 게시물 본문도 검사', default: true, group: '키워드', onChange });
+    ctx.settings.text({
+      key: 'keywords',
+      label: '이 단어가 들어간 게시물 숨기기',
+      default: '',
+      multiline: true,
+      hint: '한 줄에 하나씩 적습니다. 대소문자를 구분하지 않고 본문에 포함되면 숨깁니다. 상세 화면 본문은 숨기지 않습니다.',
+      onChange,
+    });
+
     applyAttrs();
 
     const offTweet = ctx.events.on('x:tweet', ({ article }) => {
@@ -131,6 +179,7 @@ export default defineFeature({
     });
     const offGraphql = ctx.events.on('x:graphql', ({ json }) => {
       userStore.ingest(json);
+      tweetStore.ingest(json);
       if (pending.size) reevaluate(pending);
     });
     const offRoute = ctx.events.on('x:route', () => reevaluate(tracked));

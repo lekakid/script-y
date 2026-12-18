@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isProfileMediaPath, photoUrl, shouldSwitchToPhoto } from './media-route';
+import { isProfileMediaPath, photoUrl, shouldSwitchToPhoto } from '@/features/convenience/media-route';
 
 const u = (s: string): URL => new URL(s, 'https://x.com');
 

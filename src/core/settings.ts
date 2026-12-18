@@ -13,6 +13,8 @@ export interface TextSettingOptions {
   /** 값이 없거나 공백뿐이면 이 값으로 취급·저장 */
   default: string;
   hint?: string;
+  /** true면 여러 줄 입력(textarea). Enter는 줄바꿈, 저장은 blur·Ctrl+Enter. 저장값은 줄바꿈을 포함한 문자열 하나 */
+  multiline?: boolean;
   /** 입력값에 대한 미리보기 문자열(예: 예시 파일명). 예외를 던지면 미리보기를 숨긴다. */
   preview?: (value: string) => string;
   /** 저장 직후 호출 */

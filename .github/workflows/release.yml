@@ -65,7 +65,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag }}
         run: |
+          # 변경 내역은 직전 정식 릴리스부터 계산한다 (프리 릴리스 dev 태그 기준으로 잡히지 않게)
+          prev=$(gh release list --exclude-pre-releases --exclude-drafts --limit 1 --json tagName -q '.[0].tagName')
           gh release create "$TAG" dist/y.user.js dist/y.meta.js \
             --target "$GITHUB_SHA" \
             --title "$TAG" \
-            --generate-notes
+            --generate-notes \
+            ${prev:+--notes-start-tag "$prev"}

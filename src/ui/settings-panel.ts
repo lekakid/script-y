@@ -42,15 +42,29 @@ function renderText(item: TextItem): HTMLElement {
   const box = el('div', 'y-row y-blk');
   box.append(el('div', 'y-label', item.label));
 
-  const line = el('div', 'y-inline');
-  const input = el('input', 'y-input');
-  input.type = 'text';
+  const multiline = item.multiline === true;
+  const line = el('div', multiline ? 'y-inline y-multi' : 'y-inline');
+  let input: HTMLInputElement | HTMLTextAreaElement;
+  if (multiline) {
+    const area = el('textarea', 'y-input');
+    area.rows = 5;
+    input = area;
+  } else {
+    const field = el('input', 'y-input');
+    field.type = 'text';
+    input = field;
+  }
   input.value = readText(item);
   input.spellcheck = false;
   const saved = el('span', 'y-saved', '저장됨');
   const reset = el('button', 'y-small', '기본값');
   reset.type = 'button';
-  line.append(input, saved, reset);
+  if (multiline) {
+    // 여러 줄 입력은 입력란을 윗줄에 두고 저장됨·기본값을 아래 줄에 둔다
+    const actions = el('div', 'y-multi-actions');
+    actions.append(saved, reset);
+    line.append(input, actions);
+  } else line.append(input, saved, reset);
   box.append(line);
 
   if (item.hint) box.append(el('p', 'y-sub', item.hint));
@@ -85,11 +99,12 @@ function renderText(item: TextItem): HTMLElement {
   input.addEventListener('blur', () => {
     if (input.value !== readText(item)) save(input.value);
   });
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      save(input.value);
-    }
+  (input as HTMLElement).addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key !== 'Enter') return;
+    // 한 줄 입력은 Enter, 여러 줄 입력은 Ctrl/Meta+Enter로 저장(Enter는 줄바꿈)
+    if (multiline && !(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    save(input.value);
   });
   reset.addEventListener('click', () => save(item.default));
   return box;
@@ -605,7 +620,7 @@ export function openSettingsPanel(allFeatures: Feature[], featureId?: string): v
     if (!force) {
       // 입력 중이면 입력 내용을 잃지 않도록 다시 그리지 않는다
       const a = (body.getRootNode() as Document | ShadowRoot).activeElement;
-      if (a && body.contains(a) && (a instanceof HTMLInputElement || a instanceof HTMLSelectElement)) return;
+      if (a && body.contains(a) && (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || a instanceof HTMLSelectElement)) return;
     }
     const top = body.scrollTop;
     body.replaceChildren();

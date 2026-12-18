@@ -1,4 +1,6 @@
 import { defineFeature, type FeatureContext } from '@/core/feature';
+import { startFeedDrag } from './feed-drag';
+import { startMediaDrag } from './media-drag';
 import { startMediaPhoto } from './media-photo';
 import { startShareCopy } from './share-copy';
 
@@ -28,6 +30,11 @@ export default defineFeature({
 
     sub('shareCopy', '공유 버튼을 우클릭하면 링크 복사', (c) => startShareCopy(c));
     sub('mediaPhotoFirst', '프로필 미디어 탭에서 사진 먼저 보기', (c, initial) => startMediaPhoto(c, { initial }));
+
+    sub('mediaDrag', '미디어를 마우스로 끌어 넘기기', (c) => {
+      const stops = [startMediaDrag(c), startFeedDrag(c)];
+      return () => stops.forEach((stop) => stop());
+    });
 
     return () => {
       for (const stop of stops.values()) stop();

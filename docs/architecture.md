@@ -11,8 +11,9 @@ src/
 │  ├─ index.ts        # 기능 레지스트리 배열
 │  ├─ downloader/
 │  ├─ layout/         # 화면 폭·메뉴·사이드바·액션 바 숨김(css.ts, options.ts, edit-mode.ts)
-│  ├─ feed-filter/    # 광고·팔로우 추천·인증 계정 게시물 거르기(css.ts, users.ts, verified.ts)
-│  └─ convenience/    # 편의 기능: 공유 버튼 우클릭 링크 복사, 프로필 미디어 탭 사진 먼저 보기(share-copy.ts, media-photo.ts, media-route.ts)
+│  ├─ feed-filter/    # 광고·팔로우 추천·인증 계정·키워드 게시물 거르기(css.ts, users.ts, verified.ts, keywords.ts, tweets.ts)
+│  ├─ emoji-glyph/    # 이모지를 Twemoji 이미지(jsDelivr SVG를 GM_xmlhttpRequest로 받아 data URL)로 바꾸고, 두부로 나오는 특수 문자(사마리아 등)를 local() 폰트 span으로 감싸 표시(ranges.ts, css.ts, wrap.ts, twemoji.ts; fonts/는 설치 안 된 사용자용 내장 폰트 서브셋·OFL·출처 README)
+│  └─ convenience/    # 편의 기능: 공유 버튼 우클릭 링크 복사, 프로필 미디어 탭 사진 먼저 보기, 미디어 마우스 끌어 넘기기(share-copy.ts, media-photo.ts, media-route.ts, media-drag.ts, feed-drag.ts, drag-common.ts, media-drag-math.ts; 테스트는 tests/media-drag-math.test.ts)
 ├─ core/              # 기능 시스템: feature, registry, events, settings
 ├─ x/                 # X 사이트 지식: 후킹, 옵저버, 라우터, 셀렉터, 트윗 DOM, 제보용 진단(diagnostics)
 ├─ lib/               # 사이트 무관 유틸: storage, menu, style, toast, log, script-info, selector-path
@@ -71,7 +72,7 @@ export function defineFeature(feature: Feature): Feature;
 ### `src/core/settings.ts`
 ```ts
 // 기능별 설정 섹션 레지스트리. 기능은 setup에서 ctx.settings로 항목을 등록하고, 설정 패널이 읽어 그린다. 기능이 정리되면 섹션도 사라진다.
-export interface TextSettingOptions { key: string; label: string; default: string; hint?: string; preview?: (value: string) => string; onChange?: (value: string) => void; }
+export interface TextSettingOptions { key: string; label: string; default: string; hint?: string; multiline?: boolean; preview?: (value: string) => string; onChange?: (value: string) => void; }
 export interface ActionSettingOptions { label: string; confirm?: string; description?: string; prominent?: boolean; closePanel?: boolean; group?: string; badge?: () => string; tone?: 'default' | 'danger'; run: () => void | Promise<void>; }
 export interface ToggleSettingOptions { key: string; label: string; default: boolean; hint?: string; group?: string; layout?: 'grid'; collapsesGroup?: boolean; onChange?: (value: boolean) => void; }
 export interface SelectSettingOptions { key: string; label: string; default: string; options: { value: string; label: string }[]; hint?: string; group?: string; display?: 'list' | 'segmented'; onChange?: (value: string) => void; }
@@ -168,7 +169,7 @@ export function drainEarlyBuffer(): void;
 //   SEL_FEED는 feed-filter용: cell(타임라인 셀)·adCell·whoToFollowCell·verifiedBadge(작성자 영역 `[id$="-author"]` 안의 파란 인증 아이콘 `use[href="#icon-verified-premium-color"]`; 금색 business·회색 정부 아이콘은 대상 아님)
 //   SEL.shareButton — 액션 바 공유 버튼(`[role="group"] button[data-engagement-action="share"]`, 왼쪽 클릭은 X 공유 메뉴)
 //   (SSR script는 셀렉터가 아니라 src 없는 script 전체를 보고 hasSsrData로 거른다)
-//   SEL_MEDIA_VIEWER — 미디어 보기 모달: surface(모달 표면), toolbar(오른쪽 위 » 버튼을 감싼 div, 클래스 기반)
+//   SEL_MEDIA_VIEWER — 미디어 보기 모달: surface(모달 표면), toolbar(오른쪽 위 » 버튼을 감싼 div, 클래스 기반), carousel(슬라이드 캐러셀 `[role="group"][aria-roledescription]`, 값은 언어별이라 보지 않음), carouselList(캐러셀 바로 아래 `[role="list"]`, X가 transform으로 이동시키며 자식은 role=listitem)
 // tweet.ts
 export function getTweetId(article: HTMLElement): string | null;      // time을 감싼 a[href*="/status/"]
 export function getTweetAuthor(article: HTMLElement): string | null;  // screen_name (@ 없이)
@@ -198,7 +199,7 @@ export function mountLauncher(features: Feature[], onOpen: (features: Feature[])
 export function unmountLauncher(): void;     // 버튼 제거, 재마운트 가능 상태로
 
 // settings-panel.ts — 탭형 대화상자: 왼쪽 탭(위 레이아웃 고정 · 가운데 `.y-tabscroll`만 스크롤하는 나머지 기능 탭(켜짐 표시) · 아래 '스크립트 정보' 탭 고정; 좁은 화면(≤499px)은 nav가 왼쪽 서랍이 되어 머리의 메뉴 버튼으로 열고 탭 선택·막 클릭·Esc로 닫음(서랍이 열려 있으면 Esc는 서랍만 닫음), 방향키 순서는 레이아웃→기능→정보). '스크립트 정보'는 Feature가 아닌 패널 자체 탭(켜짐 점·켜기 스위치 없음, 이름·버전·스크립트 관리자·기능 켜짐 수를 getScriptInfo/isFeatureEnabled로 표시, 모르는 값은 '알 수 없음'). 기능 탭의 오른쪽 머리에 이름·description·기능 켜기 스위치(setFeatureEnabled),
-//   본문에 그 기능의 섹션(getSettingsSections). range 항목은 블록 배치(윗줄 라벨 + 오른쪽 현재 값, 아래 `<input type=range>`가 values 인덱스를 오감, aria-valuetext=표시 문자열; `input`은 표시만, `change`에서 writeRange 저장). 아래 막대에 "새로고침 후 반영" 안내 + 새로고침 버튼. 꺼진 기능 탭은 빈 상태 안내
+//   본문에 그 기능의 섹션(getSettingsSections). range 항목은 블록 배치(윗줄 라벨 + 오른쪽 현재 값, 아래 `<input type=range>`가 values 인덱스를 오감, aria-valuetext=표시 문자열; `input`은 표시만, `change`에서 writeRange 저장). text 항목은 기본이 한 줄 `<input>`(Enter로 저장)이고 `multiline: true`면 `<textarea rows=5>`(Enter는 줄바꿈, Ctrl/Meta+Enter·change·blur로 저장, '저장됨'·'기본값'은 입력란 아래 줄). 아래 막대에 "새로고침 후 반영" 안내 + 새로고침 버튼. 꺼진 기능 탭은 빈 상태 안내
 export function openSettingsPanel(features: Feature[], featureId?: string): void; // featureId: 처음 열 탭(없으면 첫 기능, 'about'이면 스크립트 정보)
 export function closeSettingsPanel(): void;  // 열린 패널 닫기
 //   '스크립트 정보' 탭 아래에 '리포트 모드' 그룹(토글, setReportMode 호출 후 renderBody(true)). 켜져 있으면 프론트엔드(detectFrontend)·선택자 점검(0개 일치 수와 이름, '점검 결과 복사' = buildReport() 복사)·'선택자 복사 시작'(패널을 닫고 startPicker)을 추가로 보여 준다
@@ -337,7 +338,7 @@ export function downloadTweet(t: TweetMedia, template: string, opts?: DownloadOp
 
 ## feed-filter 기능 내부 계약 (`src/features/feed-filter/`)
 
-`defineFeature({ id: 'feedFilter', name: '피드 필터', defaultEnabled: true })`. 타임라인에서 광고·팔로우 추천·인증(파란 마크) 계정 게시물을 걸러낸다. layout 코드는 import하지 않는다.
+`defineFeature({ id: 'feedFilter', name: '피드 필터', defaultEnabled: true })`. 타임라인에서 광고·팔로우 추천·인증(파란 마크) 계정·키워드가 들어간 게시물을 걸러낸다. layout 코드는 import하지 않는다.
 
 ```ts
 // css.ts
@@ -356,6 +357,15 @@ export interface VerifiedOptions { enabled: boolean; maxFollowers: number | null
 export function shouldHide(input: { badge: boolean; user?: UserInfo; opts: VerifiedOptions }): 'hide' | 'show' | 'unknown';
 export const LIMIT_ALL = -1;                                       // 슬라이더 '모두 숨김' 값(Infinity는 JSON 저장 불가)
 export function formatFollowerLimit(n: number): string;   // 0 → '꺼 둠', LIMIT_ALL → '모두', 그 외 '<n> 미만'(만·천 단위 정수면 'N만'/'N천', 아니면 숫자)
+// keywords.ts (순수 함수)
+export function normalizeText(s: string): string;                  // NFKC + toLowerCase
+export function parseKeywords(raw: string): string[];              // 줄(\r\n 포함) 단위, trim, 빈 줄 제거, 정규화 기준 중복 제거. 반환값은 정규화된 키워드
+export function matchKeyword(text: string, keywords: string[]): string | null;  // 정규화한 text에 부분 일치하는 첫 키워드(keywords는 parseKeywords 결과), 없으면 null
+// tweets.ts
+export interface TweetText { text: string; quotedId: string | null; }
+export function parseTweets(json: unknown): Map<string, TweetText>;  // 키: rest_id. 본문을 못 얻은 노드는 제외
+export class TweetStore { ingest(json): void; get(id): TweetText | undefined; size; clear(); }  // 최대 5000개, 오래된 것부터 제거, 본문 없는 노드는 기존 값을 덮지 않음
+export const tweetStore: TweetStore;
 ```
 
 - CSS: `html[data-y-feed-hide-ads] <adCell>`, `html[data-y-feed-hide-wtf] <whoToFollowCell>`, `main ul > li[data-index]:has(article[data-y-feed-hidden])`에 `COLLAPSE`. 타임라인이 가상 스크롤(li가 absolute + translateY)이라 display:none/height:0이면 크기를 다시 재지 않아 빈 공간이 남고, 1px이면 재측정되어 빈자리가 사라진다. 가상 스크롤이 li를 재활용하므로 인증 숨김 표시는 li가 아니라 article에 붙인다. 편집 모드(빗금 표시)는 없다.
@@ -363,17 +373,26 @@ export function formatFollowerLimit(n: number): string;   // 0 → '꺼 둠', LI
 - 사용자 정보: `x:graphql`(operation `'ssr'` 포함) json을 재귀 탐색해 `__typename === 'User'`이고 `core.screen_name`이 있는 노드에서 `verification.is_blue_verified`·`verification.verified_type`·`relationship_counts.followers`·`relationship_perspectives.following`을 뽑는다. 새 정보에 followers가 없으면 기존 값을 덮지 않고, verification·perspectives 객체가 없으면 기존 blue·type·following을 보존한다.
 - 판정 규칙(`shouldHide`): enabled 아니면 show → DOM에 파란 배지 없으면 show → `user.type`이 있으면(기업·정부) show → exceptFollowing이면 user 없음 unknown, following이면 show → maxFollowers null이면 hide → followers 모름 unknown → followers < maxFollowers면 hide, 아니면 show. unknown은 일단 보여 두고 정보가 오면 다시 판정한다.
 - 동작: `x:tweet`마다 article 판정(작성자 = `getTweetAuthor`, 배지 = 인용 프레임 밖 작성자 영역의 `SEL_FEED.verifiedBadge`). 상세 화면 본문(URL의 status id == `getTweetId(article)`)은 제외. hide면 article에 `data-y-feed-hidden`. unknown은 pending에 두고 `x:graphql`로 사용자 정보가 갱신되면 pending(연결된 것만)을 다시 판정. 설정 `onChange`와 `x:route`는 처리한 article 전체를 다시 판정한다(연결이 끊긴 것은 버림). 정리 시 style·html 속성·article 속성·구독을 모두 제거한다.
-- 한계: 팔로워 수는 X 응답 데이터에서만 얻고 응답 시점의 값이며 메모리에만 최대 5000명을 둔다. 모르면 보여 둔다. 재게시는 원작자 기준으로 판정하고 인용 트윗 작성자는 판정하지 않는다. 광고 게시물은 작성 시각 링크가 없어 `x:tweet`이 발행되지 않으므로 인증 판정 대상이 아니다(광고 숨김으로 가린다).
+- 키워드 설정(소제목 '키워드', 인증 계정 항목 뒤): `keywordsQuoted`(toggle, group '키워드', 기본 true, '인용된 게시물 본문도 검사'), `keywords`(text, `multiline`, 기본 ''. 한 줄에 키워드 하나). text 항목은 group이 없어 소제목을 그리지 않으므로 토글을 먼저 등록한다. 키워드 파싱은 저장 문자열이 바뀔 때만 다시 한다(캐시).
+- 본문 수집: `x:graphql` json을 재귀 탐색해 `__typename === 'Tweet'`이고 `rest_id`가 숫자 문자열인 노드에서 본문을 뽑는다. 우선순위는 `note_tweet.note_tweet_results.result.text`(긴 글 전체) → `details.full_text` → `legacy.full_text`. `quoted_tweet_results.result`(TweetWithVisibilityResults면 `.tweet`)의 `rest_id`는 quotedId. 재게시 노드의 본문은 "RT @user: …"로 잘려 있지만 원 게시물이 `legacy.retweeted_status_results.result`에 별도 Tweet 노드로 있어 함께 수집되고, `getTweetId(article)`가 원 게시물 id를 돌려주므로 원 게시물 본문으로 판정된다.
+- 키워드 판정: 키워드가 없으면 show → `tweetStore.get(getTweetId(article))`가 없으면 unknown → 본문 일치 hide → `keywordsQuoted`이면 인용 id(저장된 quotedId, 없으면 `getQuotedTweet(article)?.id`)가 있을 때 그 본문이 없으면 unknown, 일치하면 hide → show.
+- 판정 합치기: 상세 화면 본문은 항상 show. 그 밖에는 인증 판정과 키워드 판정 중 하나라도 hide면 hide, 아니면 하나라도 unknown이면 unknown(pending), 아니면 show. `x:graphql`마다 `userStore`와 `tweetStore`를 갱신하고 pending을 다시 판정한다.
+- 한계: 키워드는 본문을 모르면 보여 둔다. t.co 단축 주소는 원래 URL로 펼치지 않고(본문의 `https://t.co/…` 그대로 검사), 표시 이름·사용자 이름은 검사하지 않는다. 팔로워 수는 X 응답 데이터에서만 얻고 응답 시점의 값이며 메모리에만 최대 5000명을 둔다. 모르면 보여 둔다. 재게시는 원작자 기준으로 판정하고 인용 트윗 작성자는 판정하지 않는다. 광고 게시물은 작성 시각 링크가 없어 `x:tweet`이 발행되지 않으므로 인증 판정 대상이 아니다(광고 숨김으로 가린다).
 
 ## convenience 기능 내부 계약 (`src/features/convenience/`)
 
 `defineFeature({ id: 'convenience', name: '편의 기능', defaultEnabled: true })`. 하위 기능마다 `start()`가 정리 함수를 반환하고, `index.ts`가 토글 `onChange`로 즉시 켜고 끈다. 기능 정리 시 둘 다 정리한다. 이전 `shareCopy` 저장값은 이전하지 않는다.
 
-- 저장 키(ctx.storage, toggle, 기본 true): `shareCopy`('공유 버튼을 우클릭하면 링크 복사'), `mediaPhotoFirst`('프로필 미디어 탭에서 사진 먼저 보기').
+- 저장 키(ctx.storage, toggle, 기본 true): `shareCopy`('공유 버튼을 우클릭하면 링크 복사'), `mediaPhotoFirst`('프로필 미디어 탭에서 사진 먼저 보기'), `mediaDrag`('미디어를 마우스로 끌어 넘기기', 미디어 보기와 피드 둘 다 켜고 끔).
 - `shareCopy`(`share-copy.ts`): 문서 캡처 단계 `contextmenu` 리스너 하나. 대상이 `SEL.shareButton` 안이고 인용 프레임 밖이면 `closest(SEL.tweet)` 게시물의 `tweetUrl(article)`(`https://x.com/<getTweetAuthor>/status/<getTweetId>`, 못 얻으면 null)을 구한다. 주소가 있으면 `preventDefault`·`stopPropagation` 후 `navigator.clipboard.writeText`, 결과 토스트('링크를 복사했어요.' / '링크를 복사하지 못했어요.'). 주소가 없으면 브라우저 기본 메뉴를 그대로 둔다. 재게시는 원 게시물 링크. 정리 시 리스너만 제거.
 - `mediaPhotoFirst`(`media-photo.ts`, 경로 판정은 순수 함수 `media-route.ts`): X 프로필 미디어 탭은 주소로 보기를 구분한다(동영상 `/<user>/media`, 사진 `?filter=photo`, 생방송 `?filter=live`; 선택은 저장되지 않음). `x:route`에서 `pathname`이 `/<user>/media`(끝 슬래시 허용, 예약 경로 `i`·`home`·`explore`·`notifications`·`messages`·`settings`·`search`·`compose` 등 제외)이고 `filter`가 없고 `prev`가 없거나 `prev.pathname`과 다를 때만 사진으로 전환한다. 같은 경로 안의 변경(드롭다운에서 동영상 재선택)은 건드리지 않는다.
 - 전환: `unsafeWindow.history.replaceState(state, '', 기존 search·hash 보존 + filter=photo)` 후 `unsafeWindow.dispatchEvent(new PopStateEvent('popstate'))`로 X 라우터가 새로고침 없이 전환하게 한다. `router.ts` check 재진입을 피하려고 다음 틱(`setTimeout 0`)에 실행하고, 그 사이 주소가 바뀌었거나 정리됐으면 취소한다. 첫 로드(`prev` null)는 하이드레이션 전이라 선택된 드롭다운 탭(`[role="tab"][aria-selected="true"][aria-haspopup]`)이 DOM에 나타날 때까지 MutationObserver로 기다린 뒤 전환한다(최대 15초, 대기 중 주소가 바뀌거나 정리되면 취소). 정리 시 구독·타이머·옵저버를 모두 해제.
 - 한계: 탭을 클릭해 들어가면 X가 동영상 목록을 먼저 한 번 요청한 뒤 전환되므로 잠깐 보일 수 있다. 동영상을 골라 본 뒤 다른 페이지에 갔다 오면 다시 사진으로 열린다.
+- `mediaDrag`(`media-drag.ts`, 순수 함수 `media-drag-math.ts`의 `decideSlide`·`applyResistance`·`isHorizontalDrag`): 미디어 보기 캐러셀(`SEL_MEDIA_VIEWER.carousel`)을 마우스로 끌어 넘긴다. 문서 캡처 `pointerdown`(mouse·왼쪽 버튼, 슬라이드 2장 이상, button·a·input·video·slider 위가 아님, 현재 슬라이드가 확대 상태가 아님)에서 시작해 document 캡처 `pointermove`로 추적한다(`setPointerCapture` 미사용). 가로로 5px를 넘고 가로 이동이 세로 이상일 때 끌기가 시작되며 X 목록의 끌기 변수 `--pager-drag-offset`(목록 transform이 `translateX(calc(-N*100% + var(--pager-drag-offset, 0px)))`)에 dx를 넣는다(X가 관리하는 `transform`은 건드리지 않음). 끄는 동안 목록 인라인 `transition`을 `none`으로 두고(X가 버튼 이동 뒤 남기는 750ms 전환 때문에 늦게 따라오지 않게) 원래 값을 기억한다. 갈 수 없는 쪽은 dx*0.3 저항. 놓을 때(`pointerup`·`pointercancel`·창 blur) |dx| ≥ 폭*0.2, 또는 최근 100ms 속도 ≥ 0.5px/ms이고 |dx| ≥ 30px면 방향의 이전·다음 버튼을 `.click()`한다. 이전·다음 버튼은 aria-label 대신 캐러셀 안·슬라이드 밖 button의 가로 중심(왼쪽/오른쪽 절반)으로 가르며, `visibility: hidden`인 버튼(첫·마지막 장)은 없는 것으로 본다. 넘길 때는 transition을 원래 값으로 돌리고 버튼을 누른 뒤, 목록 style을 MutationObserver로 지켜보다 X가 transform을 바꾸는 순간 같은 틱에 변수를 `0px`로 맞춘다(100ms 안에 바뀌지 않으면 변수만 0). 그러면 X 자신의 전환(750ms)이 끈 위치에서 다음 장까지 한 번에 이어져 되돌아감·지나침이 없다(우리 쪽에서 화면 위치를 보간·상쇄하면 X의 CSS 전환과 한 프레임씩 어긋나 튄다). 넘기지 않을 때는 `transform 300ms` 전환을 잠깐 걸고 변수를 0으로 돌린 뒤 끝나면 원래 transition을 복원한다. 다시 잡거나 정리하면 진행 중인 마무리를 즉시 끝낸다. 끌기 직후 첫 `click`은 캡처 단계에서 `preventDefault`·`stopPropagation`(모달 닫힘·확대 방지, 50ms 타이머 안전장치, 합성 버튼 클릭 뒤에 건다). 캐러셀 안 `dragstart`는 막는다. 커서는 addStyle로 `grab`, 끄는 중 `html[data-y-media-dragging]`로 `grabbing`·선택 방지. 터치·펜은 건드리지 않는다. 정리 시 리스너·style·속성·타이머·감시를 제거하고 변수(0px)·transition을 원래대로 둔다.
+- `mediaDrag` 한계: X가 `--pager-drag-offset` 이름을 바꾸면 끄는 중 따라오는 효과가 사라진다(넘김은 버튼이라 계속 동작). 비디오 슬라이드 위에서는 끌기를 시작하지 않는다(재생 컨트롤 보호). 커서 `grab`은 확대 중에도 표시된다.
+- `mediaDrag` 공용(`drag-common.ts`): 끄는 중 html 속성·CSS(`DRAGGING_ATTR`, `DRAGGING_CSS`), 속도 샘플(`pushSample`, `velocityOf` 최근 100ms px/ms), 끈 직후 click 한 번 차단 가드(`createClickGuard`, 50ms 안전 타이머). 미디어 보기·피드가 함께 쓴다.
+- `mediaDrag` 피드(`feed-drag.ts`, `startFeedDrag`, 순수 함수 `releaseSnap`·`stepSnap`·`nearestSnap`): 피드·상세·인용 게시물의 여러 장 미디어 가로 스크롤 상자를 끈다. 선택자 없이 계산된 스타일로 찾는다: `pointerdown` 대상에서 `article` 경계까지 올라가며 overflowX가 auto|scroll, `scroll-snap-type`에 x·both·inline, scrollWidth > clientWidth+1, 안에 `a[href*="/photo/"]`·`img[src*="/media/"]`·video가 있는 첫 조상. 미디어 보기 모달(`SEL_MEDIA_VIEWER.surface`) 안은 무시. mouse·왼쪽 버튼, button·input·video·slider·role=button 위가 아닐 때(a 링크는 허용), 동영상 슬라이드 위가 아닐 때만 시작. 가로 5px 초과·가로≥세로면 끌기 시작(세로가 먼저 크면 포기, 시작 전엔 preventDefault 안 함). 끄는 중 상자에 인라인 `scroll-snap-type: none`·`scroll-behavior: auto`를 걸고 `scrollLeft = 시작값 − dx`. 놓으면(`pointerup`·`pointercancel`·blur·buttons==0) 속도(튕김)는 보지 않고 스냅 위치를 정한다(`releaseSnap`): 직계 자식의 `scroll-snap-align`(start|center|end) 위치 중 놓은 위치에 가장 가까운 곳으로 가되, 기준(끌기 시작 위치, 정착 중에 다시 잡았으면 그 정착 목표)에서 끈 방향으로 최소 한 칸(`stepSnap`, 끝이면 머묾)은 간다. 천천히 두 칸 이상 끌었으면 그만큼 반영되고, 순이동 0이면 기준 위치. 그 위치로 `scrollTo({behavior:'smooth'})`하고, `scrollend`(안전 1.5초)에서 인라인 값을 원복한다(복원을 먼저 하면 snap이 즉시 다시 맞춰져 튄다. 같은 상자를 다시 잡으면 복원 없이 원래 값을 넘겨받는다). 끈 직후 click 한 번은 캡처 단계에서 차단하고, 상자 안 a·img의 `dragstart`는 항상 막는다. 그냥 클릭은 막지 않는다. 커서는 X의 `cursor-zoom-in`을 덮지 않고 끄는 중에만 `grabbing`. 정리 시 리스너·인라인 값·속성·타이머·style을 모두 원복.
+- `mediaDrag` 피드 한계: 스크롤 상자·스냅 정렬을 계산된 스타일로 추정하므로 X가 가로 스냅을 쓰지 않는 구조로 바꾸면 동작하지 않는다.
 
 ## 메타데이터
 `userscript.meta.ts`: `match` x.com·twitter.com, `'run-at': 'document-start'`, `connect: ['pbs.twimg.com', 'video.twimg.com']`.
