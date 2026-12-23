@@ -67,7 +67,19 @@ function widthIndex(px: number): string {
   return best.value;
 }
 
-/** 화면 편집 모드를 시작한다. 반환값은 조용한 종료(정리) 함수(onDone을 부르지 않음). 앱 프레임 확인은 호출하는 쪽(index.ts)이 한다. */
+const find = (selector: string): HTMLElement | null => document.querySelector<HTMLElement>(selector);
+
+/** 폭 손잡이가 붙는 가운데 열. 구버전은 폭 규칙이 걸리는 화면(사이드바 있음)에서만 찾는다 */
+function findColumn(): HTMLElement | null {
+  return find(S.appFrame) ? (find(S.main) ?? find('main')) : find(S.legacyPrimary);
+}
+
+/** 가운데 정렬 여부를 재는 바깥 틀 */
+function findFrame(): HTMLElement | null {
+  return find(S.appFrame) ?? find(S.legacyFrame);
+}
+
+/** 화면 편집 모드를 시작한다. 반환값은 조용한 종료(정리) 함수(onDone을 부르지 않음). 화면 구조 확인은 호출하는 쪽(index.ts)이 한다. */
 export function startEditMode(opts: EditModeOptions): () => void {
   const { storage, apply, onDone } = opts;
   const html = document.documentElement;
@@ -146,9 +158,9 @@ export function startEditMode(opts: EditModeOptions): () => void {
     }
     // 폭 손잡이
     if (handle && wlabel) {
-      const main = document.querySelector<HTMLElement>(S.main) ?? document.querySelector<HTMLElement>('main');
-      if (main && window.innerWidth >= 1024) {
-        const r = main.getBoundingClientRect();
+      const column = findColumn();
+      if (column && window.innerWidth >= 1024) {
+        const r = column.getBoundingClientRect();
         handle.style.display = 'block';
         handle.style.left = `${r.right - 8}px`;
         handle.style.top = `${Math.max(r.top, 0)}px`;
@@ -310,14 +322,13 @@ export function startEditMode(opts: EditModeOptions): () => void {
       if (storage.get<unknown>('width', '') !== next) setValue('width', next);
     };
     h.addEventListener('pointerdown', (e) => {
-      const main = document.querySelector<HTMLElement>(S.main) ?? document.querySelector<HTMLElement>('main');
-      const frame = document.querySelector<HTMLElement>(S.appFrame);
       const cur = storage.get<unknown>('width', '');
       startX = e.clientX;
       startPx =
-        cur === 'max' ? (main?.getBoundingClientRect().width ?? MAX_THRESHOLD) : typeof cur === 'string' && cur ? Number(cur) : 600;
-      const fr = frame?.getBoundingClientRect();
-      factor = fr && fr.left > 1 && fr.right < window.innerWidth - 1 ? 2 : 1;
+        cur === 'max' ? (findColumn()?.getBoundingClientRect().width ?? MAX_THRESHOLD) : typeof cur === 'string' && cur ? Number(cur) : 600;
+      const fr = findFrame()?.getBoundingClientRect();
+      // innerWidth는 스크롤바 폭을 포함해, 화면을 꽉 채운 틀도 가운데 정렬로 보이므로 clientWidth와 비교한다
+      factor = fr && fr.left > 1 && fr.right < html.clientWidth - 1 ? 2 : 1;
       dragging = true;
       h.setAttribute('data-drag', '');
       try {

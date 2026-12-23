@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARTICLE_ATTR, ATTR, buildFeedCss, COLLAPSE, feedAttrs } from '@/features/feed-filter/css';
-import { SEL_FEED } from '@/x/selectors';
+import { LEGACY_VERIFIED, SEL_FEED } from '@/x/selectors';
 
 describe('feedAttrs', () => {
   it('기본은 모두 null', () => {
@@ -23,9 +23,9 @@ describe('buildFeedCss', () => {
   });
   it('가린 article을 가진 li를 접는다', () => {
     expect(ARTICLE_ATTR).toBe('data-y-feed-hidden');
-    expect(css).toContain(`main ul > li[data-index]:has(article[data-y-feed-hidden]){${COLLAPSE}}`);
+    expect(css).toContain(`${SEL_FEED.cell}:has(article[data-y-feed-hidden]){${COLLAPSE}}`);
   });
-  it('파란 인증 아이콘 셀렉터는 작성자 영역 안의 premium-color', () => {
-    expect(SEL_FEED.verifiedBadge).toBe('[id$="-author"] use[href="#icon-verified-premium-color"]');
+  it('인증 아이콘 셀렉터는 작성자 영역 안의 premium-color와 구버전 마크', () => {
+    expect(SEL_FEED.verifiedBadge).toBe(`[id$="-author"] use[href="#icon-verified-premium-color"], ${LEGACY_VERIFIED}`);
   });
 });

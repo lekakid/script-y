@@ -35,6 +35,13 @@ describe('parseUsers', () => {
     expect(m.get('corp')).toMatchObject({ blue: true, type: 'Business', followers: null, following: false });
   });
 
+  it('구버전 UI 프로필 응답의 정부 계정', () => {
+    const m = parseUsers([
+      user('gov', { relationship_counts: { followers: 111697880, following: 53 }, verification: { verified: false, verified_type: 'Government' } }),
+    ]);
+    expect(m.get('gov')).toMatchObject({ type: 'Government', followers: 111697880 });
+  });
+
   it('relationship_counts가 없으면 followers null', () => {
     const m = parseUsers({ media_entities2: [{ source_user_results: { result: user('a', { verification: { is_blue_verified: true } }) } }] });
     expect(m.get('a')).toEqual({ blue: true, type: null, followers: null, following: false });

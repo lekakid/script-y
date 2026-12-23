@@ -1,6 +1,6 @@
 import { defineFeature } from '@/core/feature';
 import { addActionButton, removeActionButtons } from '@/ui/action-bar-slot';
-import { SEL_MEDIA_VIEWER } from '@/x/selectors';
+import { SEL, SEL_MEDIA_VIEWER } from '@/x/selectors';
 import { getActionBar, getMediaViewerTweet, getMediaViewerTweetId, getQuotedTweet, getTweetAuthor, isInMediaViewer } from '@/x/tweet';
 import { toast } from '@/lib/toast';
 import { createDownloadButton, removeButtonStyle, type ButtonState, type DownloadButton } from './button';
@@ -376,7 +376,7 @@ export default defineFeature({
           const btn = createDownloadButton({ state: 'idle', onClick: () => onClick(e), onContextMenu: () => onContextMenu(e) });
           const region = () => (article.isConnected ? article : null);
           e = { tweetId, region, scope: region, ownOnly: false, screenName: null, persistent: false, btn, busy: null, observer: null, observed: null };
-          const ref = getActionBar(article)?.querySelector<HTMLElement>('button[data-engagement-action="share"]');
+          const ref = getActionBar(article)?.querySelector<HTMLElement>(SEL.shareButton);
           if (ref) e.btn.adopt(ref);
           register(e);
           refresh(e);

@@ -53,8 +53,8 @@ export default defineFeature({
       closePanel: true,
       run: () => {
         if (stopEdit) return;
-        // 앱 프레임을 못 찾으면(화면 구조가 바뀌었거나 아직 안 그려짐) 시작하지 않고, 이미 닫힌 설정 패널을 다시 연다
-        if (!document.querySelector(SEL_LAYOUT.appFrame)) {
+        // 새 UI의 앱 프레임도 구버전의 가운데 열도 못 찾으면(화면 구조가 바뀌었거나 아직 안 그려짐) 시작하지 않고, 이미 닫힌 설정 패널을 다시 연다
+        if (!document.querySelector(`${SEL_LAYOUT.appFrame}, ${SEL_LAYOUT.legacyColumn}`)) {
           toast('화면 구조를 찾지 못해 편집 모드를 시작할 수 없어요.', { type: 'error' });
           ctx.events.emit('ui:open-settings', { featureId: 'layout' });
           return;

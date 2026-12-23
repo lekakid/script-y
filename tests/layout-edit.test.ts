@@ -19,9 +19,17 @@ vi.mock('@/ui/root', () => ({
 
 // happy-dom은 `:has(> div > form)`처럼 자식 결합자가 겹친 :has()를 잘못 매칭(항상 참)하므로
 // 검색창 셀렉터만 속성 기반으로 바꿔 쓴다. 나머지 사이드바 셀렉터는 실제 값을 쓴다.
+// 또 :is() 안의 조합자도 잘못 해석하므로, 바깥 :is(…)는 뜻이 같은 콤마 목록으로 풀어 쓴다(closest 결과는 같다).
 vi.mock('@/x/selectors', async (importOriginal) => {
   const orig = await importOriginal<typeof import('@/x/selectors')>();
-  return { ...orig, SEL_LAYOUT: { ...orig.SEL_LAYOUT, asideSearch: '[data-app-frame] aside [data-test-search]' } };
+  const unwrap = (s: string): string => (s.startsWith(':is(') && s.endsWith(')') ? s.slice(4, -1) : s);
+  const layout = Object.fromEntries(
+    Object.entries(orig.SEL_LAYOUT).map(([k, v]) => [
+      k,
+      typeof v === 'string' ? unwrap(v) : (a: string) => unwrap(v(a)),
+    ]),
+  );
+  return { ...orig, SEL_LAYOUT: { ...layout, asideSearch: '[data-app-frame] aside [data-test-search]' } };
 });
 
 import { startEditMode } from '@/features/layout/edit-mode';
@@ -176,5 +184,60 @@ describe('startEditMode', () => {
     const btn = document.getElementById('y-root')!.querySelector('button') as HTMLButtonElement;
     expect(click(btn).defaultPrevented).toBe(false);
     stop();
+  });
+});
+
+describe('startEditMode (구버전 UI)', () => {
+  const page = (sidebar: boolean): string => `
+    <header role="banner"><nav><a href="/explore"><span id="nav">탐색</span></a></nav></header>
+    <main role="main"><div><div><div>
+      <div data-testid="primaryColumn">
+        <article data-testid="tweet"><div role="group">
+          <div id="reply"><button data-testid="reply"></button></div>
+          <div id="like"><button data-testid="like"></button></div>
+        </div></article>
+      </div>
+      ${sidebar ? '<div data-testid="sidebarColumn"><div id="gap">빈 곳</div></div>' : ''}
+    </div></div></div></main>`;
+  const handle = (): HTMLElement => document.querySelector('#y-root .ye-handle') as HTMLElement;
+  const frame = (): Promise<unknown> => new Promise((r) => requestAnimationFrame(() => r(null)));
+
+  afterEach(() => {
+    document.documentElement.removeAttribute('data-y-layout-editing');
+    document.body.innerHTML = '';
+  });
+
+  it('메뉴·액션 바 칸·사이드바를 눌러 토글한다', () => {
+    document.body.innerHTML = page(true);
+    const storage = mkStorage();
+    const stop = startEditMode({ storage, apply: vi.fn(), onDone: vi.fn() });
+    click(document.getElementById('nav') as Element);
+    click(document.getElementById('like') as Element);
+    click(document.getElementById('gap') as Element);
+    expect(storage.data).toEqual({ 'nav.explore': true, 'action.like': true, hideRight: true });
+    stop();
+  });
+
+  it('사이드바가 있는 화면에서만 폭 손잡이를 가운데 열 오른쪽에 붙인다', async () => {
+    const width = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { value: 1912, configurable: true });
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(591, 0, 600, 800));
+    try {
+      document.body.innerHTML = page(true);
+      let stop = startEditMode({ storage: mkStorage(), apply: vi.fn(), onDone: vi.fn() });
+      await frame();
+      expect(handle().style.display).toBe('block');
+      expect(handle().style.left).toBe('1183px');
+      stop();
+
+      document.body.innerHTML = page(false);
+      stop = startEditMode({ storage: mkStorage(), apply: vi.fn(), onDone: vi.fn() });
+      await frame();
+      expect(handle().style.display).not.toBe('block');
+      stop();
+    } finally {
+      rect.mockRestore();
+      Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
+    }
   });
 });

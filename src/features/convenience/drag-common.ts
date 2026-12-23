@@ -1,3 +1,5 @@
+import { LEGACY_VIDEO_PLAYER } from '@/x/selectors';
+
 /** 미디어 보기·피드 끌기가 함께 쓰는 부분 */
 
 /** 끄는 중 html에 거는 속성(커서 grabbing·선택 방지 스타일의 기준) */
@@ -35,6 +37,37 @@ export function velocityOf(samples: Sample[]): number {
   }
   const dt = last.t - first.t;
   return dt > 0 ? (last.x - first.x) / dt : 0;
+}
+
+/** 덮개로 보는 최소 비율(영상 가로·세로 대비) */
+const COVER_RATIO = 0.9;
+/** 덮개에서 같은 플레이어의 video를 찾아 올라가는 최대 단계 */
+const COVER_MAX_DEPTH = 5;
+
+/** 같은 플레이어의 video를 가로·세로 모두 거의 다 덮는지 */
+function coversVideo(el: Element): boolean {
+  let p = el.parentElement;
+  for (let i = 0; p && i < COVER_MAX_DEPTH; i++, p = p.parentElement) {
+    const video = p.querySelector('video');
+    if (!video) continue;
+    const b = el.getBoundingClientRect();
+    const v = video.getBoundingClientRect();
+    return v.width > 0 && v.height > 0 && b.width >= v.width * COVER_RATIO && b.height >= v.height * COVER_RATIO;
+  }
+  return false;
+}
+
+/**
+ * 영상 전체를 덮는 X의 투명 재생/일시정지 버튼인지. aria-label은 언어마다 다르고 DOM 구조도 화면마다 달라
+ * 같은 플레이어의 video를 거의 다 덮는지로 가른다(재생 바·음량·가운데 재생 버튼은 작아서 걸리지 않는다).
+ */
+export function isVideoCover(el: Element): boolean {
+  return el.tagName === 'BUTTON' && coversVideo(el);
+}
+
+/** 구버전 UI에서 영상 전체를 덮는 투명 요소인지(button이 아니며, 상태에 따라 이름이 달라 크기로 가른다) */
+export function isLegacyVideoCover(el: Element): boolean {
+  return !!el.closest(LEGACY_VIDEO_PLAYER) && coversVideo(el);
 }
 
 export interface ClickGuard {

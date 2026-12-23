@@ -49,6 +49,7 @@ export function startMediaViewer(events: EventBus<AppEvents>, host: MediaViewerH
     handle.btn.adoptPlain(ref);
     mounted = { toolbar, prevStyle: toolbar.getAttribute('style') };
     toolbar.style.display = 'flex';
+    toolbar.style.flexDirection = 'row'; // 구버전 툴바는 column
     toolbar.style.gap = '8px';
     toolbar.insertBefore(handle.btn.el, ref);
     handle.refresh();
