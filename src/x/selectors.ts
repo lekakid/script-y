@@ -39,6 +39,9 @@ export const GRAPHQL_PATH_RE = /\/graphql\/[^/?#]+\/([^/?#]+)/;
 const VIEWER_CAROUSEL = '[data-slot="xds-modal-surface"] [role="group"][aria-roledescription]';
 const LEGACY_VIEWER_CAROUSEL = '#layers [role="dialog"][aria-modal="true"] [role="group"][aria-roledescription]';
 
+/** 구버전 UI의 영상 플레이어. 영상을 덮는 투명 요소가 button이 아닌 div다 */
+export const LEGACY_VIDEO_PLAYER = '[data-testid="videoPlayer"]';
+
 /** 구버전 UI의 사진 확대 창. 다른 모달과 구분하려고 사진 슬라이드(swipe-to-dismiss)를 품은 것만 고른다 */
 export const LEGACY_VIEWER = '#layers [role="dialog"][aria-modal="true"]:has([data-testid="swipe-to-dismiss"])';
 

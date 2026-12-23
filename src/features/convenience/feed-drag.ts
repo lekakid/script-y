@@ -1,7 +1,7 @@
 import type { FeatureContext } from '@/core/feature';
 import { addStyle } from '@/lib/style';
 import { SEL_MEDIA_VIEWER } from '@/x/selectors';
-import { createClickGuard, DRAGGING_ATTR, DRAGGING_CSS, isVideoCover } from './drag-common';
+import { createClickGuard, DRAGGING_ATTR, DRAGGING_CSS, isLegacyVideoCover, isVideoCover } from './drag-common';
 import { isHorizontalDrag, releaseSnap } from './media-drag-math';
 
 /** 이 요소 위에서 시작한 누르기는 끌기로 보지 않는다(a 링크는 사진이라 허용, 영상 덮개 버튼은 예외) */
@@ -187,11 +187,11 @@ export function startFeedDrag(_ctx: FeatureContext): () => void {
     const target = e.target instanceof Element ? e.target : null;
     if (!target || target.closest(SEL_MEDIA_VIEWER.surface)) return;
     const control = target.closest(INTERACTIVE);
-    const onCover = !!control && isVideoCover(control);
+    const onCover = control ? isVideoCover(control) : isLegacyVideoCover(target);
     if (control && !onCover) return;
     const box = findBox(target);
     if (!box) return;
-    // 영상 칸에서는 덮개 버튼·링크에서만 시작한다(컨트롤 막대의 빈틈에서 끌리지 않게)
+    // 영상 칸에서는 덮개·링크에서만 시작한다(컨트롤 막대의 빈틈에서 끌리지 않게)
     if (!onCover && !target.closest('a') && inVideoSlide(box, target)) return;
     session = {
       pointerId: e.pointerId,
