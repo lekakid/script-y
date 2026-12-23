@@ -35,6 +35,29 @@ export function isHorizontalDrag(dx: number, dy: number): boolean {
   return Math.abs(dx) > DRAG_START_PX && Math.abs(dx) >= Math.abs(dy);
 }
 
+/** 구버전 캐러셀 목록의 인라인 transform에서 x(px). `translate3d(…)` 꼴이 아니면 null */
+export function parseTranslateX(transform: string): number | null {
+  const m = /translate3d\(\s*(-?\d*\.?\d+(?:e[-+]?\d+)?)(?:px)?\s*,/i.exec(transform);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * 버튼으로 넘길 때 X 목록이 도착할 x. dir 1 = 다음(왼쪽으로 이동).
+ * ongoing은 아직 끝나지 않은 넘기기의 목적지이고, 없으면 from을 폭의 배수로 맞춘 곳이 기준이다.
+ */
+export function slideTarget(from: number, width: number, dir: number, ongoing: number | null): number {
+  return (ongoing ?? Math.round(from / width) * width) - dir * width;
+}
+
+/**
+ * X가 from에서 to로 가는 중 x일 때 남겨 둘 translate. 진행률만큼 carry를 줄이므로
+ * |carry| ≤ |to - from|이면 합(x + 결과)은 from + carry에서 to까지 단조롭게 가고 to를 지나치지 않는다.
+ */
+export function remainingTranslate(x: number, from: number, to: number, carry: number): number {
+  const p = to === from ? 1 : Math.min(Math.max((x - from) / (to - from), 0), 1);
+  return carry * (1 - p);
+}
+
 /**
  * 피드 스크롤 상자에서 놓은 뒤 갈 위치: 끌기 시작 위치(base)에서 방향으로 스냅 한 칸.
  * dir 1 = 다음(scrollLeft 증가, 왼쪽으로 끎), -1 = 이전. 끈 거리·속도와 상관없이 한 칸만 간다.

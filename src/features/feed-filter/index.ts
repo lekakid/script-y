@@ -1,7 +1,7 @@
 import { defineFeature } from '@/core/feature';
 import { addStyle } from '@/lib/style';
 import { createStorage } from '@/lib/storage';
-import { SEL, SEL_FEED } from '@/x/selectors';
+import { LEGACY_VERIFIED, SEL, SEL_FEED } from '@/x/selectors';
 import { getQuotedTweet, getTweetAuthor, getTweetId } from '@/x/tweet';
 import { ARTICLE_ATTR, buildFeedCss, feedAttrs } from './css';
 import { matchKeyword, parseKeywords } from './keywords';
@@ -13,9 +13,9 @@ import { LIMIT_ALL, formatFollowerLimit, shouldHide, type Verdict, type Verified
 const LIMIT_VALUES = [0, 100, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000, LIMIT_ALL];
 const DETAIL_RE = /^\/[^/]+\/status\/(\d+)(?:\/|$)/;
 
-/** 인용 프레임 밖의 작성자 영역에 파란 인증 마크가 있는지 */
-function hasBlueBadge(article: HTMLElement): boolean {
-  return Array.from(article.querySelectorAll(SEL_FEED.verifiedBadge)).some((el) => !el.closest(SEL.quoteFrame));
+/** 인용 프레임 밖의 작성자 영역에 있는 인증 마크(새 UI는 파란색만, 구버전은 색을 가리지 않는다) */
+function findBadge(article: HTMLElement): Element | undefined {
+  return Array.from(article.querySelectorAll(SEL_FEED.verifiedBadge)).find((el) => !el.closest(SEL.quoteFrame));
 }
 
 /** 상세 화면의 본문 게시물인지(URL의 status id와 같음) */
@@ -88,7 +88,13 @@ export default defineFeature({
     function judgeVerified(article: HTMLElement, opts: VerifiedOptions): Verdict {
       if (!opts.enabled) return 'show';
       const author = getTweetAuthor(article);
-      return shouldHide({ badge: hasBlueBadge(article), user: author ? userStore.get(author) : undefined, opts });
+      const badge = findBadge(article);
+      return shouldHide({
+        badge: !!badge,
+        colorUnknown: badge?.matches(LEGACY_VERIFIED),
+        user: author ? userStore.get(author) : undefined,
+        opts,
+      });
     }
 
     function judgeKeyword(article: HTMLElement): Verdict {

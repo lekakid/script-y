@@ -13,13 +13,15 @@ export type Verdict = 'hide' | 'show' | 'unknown';
 /**
  * 인증 계정 게시물을 숨길지 판정한다. unknown(정보 부족)은 호출자가 일단 보여 두고 정보가 오면 다시 판정한다.
  * - badge: DOM의 작성자 영역에 파란 인증 마크가 있는지. 없으면 대상 아님.
+ * - colorUnknown: 마크만으로 색을 알 수 없는 구버전 UI. 사용자 정보가 올 때까지 판정을 미룬다.
  * - user.type이 있으면(기업·정부 등) 파란 마크가 아니므로 대상 아님.
  */
-export function shouldHide(input: { badge: boolean; user?: UserInfo; opts: VerifiedOptions }): Verdict {
-  const { badge, user, opts } = input;
+export function shouldHide(input: { badge: boolean; colorUnknown?: boolean; user?: UserInfo; opts: VerifiedOptions }): Verdict {
+  const { badge, colorUnknown, user, opts } = input;
   if (!opts.enabled) return 'show';
   if (!badge) return 'show';
   if (user?.type) return 'show';
+  if (colorUnknown && !user) return 'unknown';
   if (opts.exceptFollowing) {
     if (!user) return 'unknown';
     if (user.following) return 'show';

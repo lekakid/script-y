@@ -36,6 +36,29 @@ const FRAME_EXTRA = {
   xl: { withAside: 680, navOnly: 256 },
 } as const;
 
+/** 구버전 UI: 오른쪽 사이드바 열의 몫(기본 틀 1050px - 가운데 열 600px) */
+const LEGACY_ASIDE_EXTRA = 450;
+
+/** 구버전 UI 폭 규칙. 사이드바가 있는 화면만 걸리고, 헤더와 main이 남는 공간을 나눠 전체가 가운데 정렬된다 */
+function legacyWidthRules(c: { w: string; max: string; sized: string; sizedHide: string }): string[] {
+  const full = `calc(var(--y-w) + ${LEGACY_ASIDE_EXTRA}px)`;
+  const column = 'flex:1 1 0 !important;width:auto !important;min-width:0 !important';
+  return [
+    `@media (min-width:1024px){`,
+    `${c.sized} ${S.legacyMain}{flex:1 1 ${full} !important;min-width:0 !important}`,
+    `${c.sized} ${S.legacyFrame}{width:min(100%,${full}) !important;min-width:0 !important}`,
+    `${c.sized} ${S.legacyPrimary}{${column};max-width:var(--y-w) !important}`,
+    `${c.sizedHide} ${S.legacyMain}{flex-basis:var(--y-w) !important}`,
+    `${c.sizedHide} ${S.legacyFrame}{width:min(100%,var(--y-w)) !important}`,
+    `${c.max} ${S.legacyHeader}{flex:0 0 auto !important}`,
+    `${c.max} ${S.legacyMain}{flex:1 1 auto !important;min-width:0 !important}`,
+    `${c.max} ${S.legacyFrame}{width:100% !important;min-width:0 !important}`,
+    `${c.max} ${S.legacyPrimary}{${column};max-width:none !important}`,
+    `${c.w} ${S.legacyListWrap}{max-width:100% !important}`,
+    `}`,
+  ];
+}
+
 /** 고정 CSS 한 벌. 실제 적용 여부는 html 속성이 정한다. */
 export function buildLayoutCss(): string {
   const w = `html[${ATTR.width}]`;
@@ -70,6 +93,7 @@ export function buildLayoutCss(): string {
     ...frameRules(FRAME_EXTRA.xl),
     `}`,
     `${hide} ${S.aside}{display:none !important}`,
+    ...legacyWidthRules({ w, max, sized, sizedHide }),
   );
 
   for (const a of ASIDE_ITEMS) {

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { applyResistance, decideSlide, isHorizontalDrag, nearestSnap, releaseSnap, stepSnap } from '@/features/convenience/media-drag-math';
+import {
+  applyResistance,
+  decideSlide,
+  isHorizontalDrag,
+  nearestSnap,
+  parseTranslateX,
+  releaseSnap,
+  remainingTranslate,
+  slideTarget,
+  stepSnap,
+} from '@/features/convenience/media-drag-math';
 
 describe('decideSlide', () => {
   it('폭의 20% 이상 왼쪽으로 끌면 다음', () => {
@@ -104,5 +114,56 @@ describe('nearestSnap', () => {
   });
   it('후보가 없으면 그대로', () => {
     expect(nearestSnap([], 123)).toBe(123);
+  });
+});
+
+describe('parseTranslateX', () => {
+  it('translate3d의 x', () => {
+    expect(parseTranslateX('translate3d(-2692.84px, 0px, 0px)')).toBe(-2692.84);
+    expect(parseTranslateX('translate3d(0px, 0px, 0px)')).toBe(0);
+  });
+  it('다른 형식은 null', () => {
+    expect(parseTranslateX('')).toBeNull();
+    expect(parseTranslateX('translateX(-100%)')).toBeNull();
+  });
+});
+
+describe('slideTarget', () => {
+  it('폭의 배수에 맞춘 곳에서 한 칸', () => {
+    expect(slideTarget(-1562, 1562, 1, null)).toBe(-3124);
+    expect(slideTarget(-3123.6, 1562, -1, null)).toBe(-1562);
+  });
+  it('진행 중이면 그 목적지에서 한 칸', () => {
+    expect(slideTarget(-2000, 1562, 1, -3124)).toBe(-4686);
+    expect(slideTarget(-2000, 1562, -1, -3124)).toBe(-1562);
+  });
+});
+
+describe('remainingTranslate', () => {
+  // 실제 로그: 멈춰 있다가 한 번에 72%를 이동하고 지수 감쇠
+  const log = [-1562, -1562, -2693, -2980, -3025, -3055, -3077, -3091, -3108, -3124];
+  const mirrored = log.map((x) => -4686 - x); // -3124 → -1562 (이전 장 방향)
+
+  it.each([
+    [log, -312],
+    [log, -781],
+    [mirrored, 312],
+    [mirrored, 781],
+  ])('합친 위치가 목적지까지 단조롭게 가고 지나치지 않음 (%#)', (xs, carry) => {
+    const from = xs[0];
+    const to = xs[xs.length - 1];
+    const sign = Math.sign(to - from);
+    const sums = xs.map((x) => x + remainingTranslate(x, from, to, carry));
+    expect(sums[0]).toBe(from + carry);
+    expect(sums[sums.length - 1]).toBe(to);
+    for (let i = 0; i < sums.length; i++) {
+      expect(sign * (to - sums[i])).toBeGreaterThanOrEqual(0);
+      if (i) expect(sign * (sums[i] - sums[i - 1])).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('진행률은 0~1로 자른다', () => {
+    expect(remainingTranslate(-1500, -1562, -3124, -312)).toBe(-312);
+    expect(remainingTranslate(-3200, -1562, -3124, -312)).toBeCloseTo(0);
   });
 });

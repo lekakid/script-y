@@ -36,6 +36,13 @@ describe('shouldHide', () => {
     expect(shouldHide({ badge: true, user: u({ followers: 1000 }), opts: o })).toBe('show');
     expect(shouldHide({ badge: true, user: u({ followers: 5000 }), opts: o })).toBe('show');
   });
+  it('색을 알 수 없는 마크(구버전)는 사용자 정보가 있어야 숨긴다', () => {
+    const base = { badge: true, colorUnknown: true, opts: opts() };
+    expect(shouldHide(base)).toBe('unknown');
+    expect(shouldHide({ ...base, user: u({ type: 'Government' }) })).toBe('show');
+    expect(shouldHide({ ...base, user: u() })).toBe('hide');
+    expect(shouldHide({ ...base, badge: false })).toBe('show');
+  });
   it('제외와 상한 조합', () => {
     const o = opts({ maxFollowers: 1000, exceptFollowing: true });
     expect(shouldHide({ badge: true, user: u({ followers: 10 }), opts: o })).toBe('hide');
