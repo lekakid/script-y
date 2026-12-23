@@ -1,7 +1,7 @@
 import type { FeatureContext } from '@/core/feature';
 import { addStyle } from '@/lib/style';
 import { SEL_MEDIA_VIEWER } from '@/x/selectors';
-import { createClickGuard, DRAGGING_ATTR, DRAGGING_CSS, pushSample, velocityOf, type Sample } from './drag-common';
+import { createClickGuard, DRAGGING_ATTR, DRAGGING_CSS, isVideoCover, pushSample, velocityOf, type Sample } from './drag-common';
 import { applyResistance, decideSlide, isHorizontalDrag } from './media-drag-math';
 
 /**
@@ -15,7 +15,7 @@ const BACK_TRANSITION = `transform ${BACK_MS}ms cubic-bezier(0.2, 0, 0, 1)`;
 /** 버튼 클릭 뒤 X가 transform을 바꾸기를 기다리는 최대 시간(ms). 넘으면 변수만 0으로 되돌린다 */
 const CLICK_WAIT_MS = 100;
 
-/** 이 요소 위에서 시작한 누르기는 끌기로 보지 않는다 */
+/** 이 요소 위에서 시작한 누르기는 끌기로 보지 않는다(영상 덮개 버튼은 예외) */
 const INTERACTIVE = 'button, a, input, textarea, select, video, [role="slider"], [role="button"], [role="menu"], [role="menuitem"]';
 const ITEM = '[role="listitem"]';
 
@@ -216,7 +216,8 @@ ${DRAGGING_CSS}
     const target = e.target instanceof Element ? e.target : null;
     const carousel = target?.closest<HTMLElement>(carouselSel);
     if (!target || !carousel) return;
-    if (target.closest(INTERACTIVE)) return;
+    const control = target.closest(INTERACTIVE);
+    if (control && !isVideoCover(control)) return;
     const list = carousel.querySelector<HTMLElement>(':scope > [role="list"]');
     if (!list || list.querySelectorAll(`:scope > ${ITEM}`).length < 2) return;
     const slide = currentSlide(carousel, list);

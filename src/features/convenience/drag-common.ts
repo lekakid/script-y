@@ -37,6 +37,28 @@ export function velocityOf(samples: Sample[]): number {
   return dt > 0 ? (last.x - first.x) / dt : 0;
 }
 
+/** 덮개로 보는 최소 비율(영상 가로·세로 대비) */
+const COVER_RATIO = 0.9;
+/** 버튼에서 같은 플레이어의 video를 찾아 올라가는 최대 단계 */
+const COVER_MAX_DEPTH = 5;
+
+/**
+ * 영상 전체를 덮는 X의 투명 재생/일시정지 버튼인지. aria-label은 언어마다 다르고 DOM 구조도 화면마다 달라
+ * 같은 플레이어의 video를 거의 다 덮는지로 가른다(재생 바·음량·가운데 재생 버튼은 작아서 걸리지 않는다).
+ */
+export function isVideoCover(el: Element): boolean {
+  if (el.tagName !== 'BUTTON') return false;
+  let p = el.parentElement;
+  for (let i = 0; p && i < COVER_MAX_DEPTH; i++, p = p.parentElement) {
+    const video = p.querySelector('video');
+    if (!video) continue;
+    const b = el.getBoundingClientRect();
+    const v = video.getBoundingClientRect();
+    return v.width > 0 && v.height > 0 && b.width >= v.width * COVER_RATIO && b.height >= v.height * COVER_RATIO;
+  }
+  return false;
+}
+
 export interface ClickGuard {
   /** 끌기를 마친 직후 호출: 다음 click 한 번을 막는다 */
   arm(): void;
