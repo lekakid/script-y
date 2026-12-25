@@ -1,6 +1,7 @@
 import { defineFeature, type FeatureContext } from '@/core/feature';
 import { startFeedDrag } from './feed-drag';
 import { startMediaDrag } from './media-drag';
+import { startMediaNoDrag } from './media-no-drag';
 import { startMediaPhoto } from './media-photo';
 import { startShareCopy } from './share-copy';
 
@@ -35,6 +36,7 @@ export default defineFeature({
       const stops = [startMediaDrag(c), startFeedDrag(c)];
       return () => stops.forEach((stop) => stop());
     });
+    sub('mediaNoDrag', '미디어를 끌 때 복사 막기', (c) => startMediaNoDrag(c));
 
     return () => {
       for (const stop of stops.values()) stop();
