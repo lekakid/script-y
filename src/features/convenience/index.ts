@@ -36,7 +36,7 @@ export default defineFeature({
       const stops = [startMediaDrag(c), startFeedDrag(c)];
       return () => stops.forEach((stop) => stop());
     });
-    sub('mediaNoDrag', '미디어를 끌 때 복사 막기', (c) => startMediaNoDrag(c));
+    sub('mediaNoDrag', '미디어를 끌 때 복사 막기', (c) => startMediaNoDrag(c, () => stops.has('mediaDrag')));
 
     return () => {
       for (const stop of stops.values()) stop();
